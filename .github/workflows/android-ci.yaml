@@ -268,9 +268,87 @@ jobs:
             wear_version_code:${{ needs.version_bumper.outputs.wear_version_code }} \
             version_name:${{ needs.version_bumper.outputs.version_name }}
 
+  build_desktop_macos:
+    name: Build macOS DMG
+    needs: version_bumper
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 'master'
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+      - name: Package macOS DMG
+        run: ./gradlew :desktopApp:packageDmg --console=plain
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-desktop-macos
+          path: desktopApp/build/compose/binaries/main/dmg/*.dmg
+
+  build_desktop_windows:
+    name: Build Windows MSI & EXE
+    needs: version_bumper
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 'master'
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+      - name: Package Windows MSI & EXE
+        run: ./gradlew :desktopApp:packageMsi :desktopApp:packageExe --console=plain
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-desktop-windows
+          path: |
+            desktopApp/build/compose/binaries/main/msi/*.msi
+            desktopApp/build/compose/binaries/main/exe/*.exe
+
+  build_desktop_linux:
+    name: Build Linux DEB & Tarball
+    needs: version_bumper
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 'master'
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+      - name: Package Linux DEB & Portable Tarball
+        run: |
+          ./gradlew :desktopApp:packageDeb :desktopApp:createDistributable --console=plain
+          tar -czf desktopApp/build/kairos-linux-x64.tar.gz -C desktopApp/build/compose/binaries/main/app Kairos
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-desktop-linux
+          path: |
+            desktopApp/build/compose/binaries/main/deb/*.deb
+            desktopApp/build/kairos-linux-x64.tar.gz
+
   create_release:
     name: Create GitHub Tag and Release
-    needs: [ version_bumper, deploy_phone, deploy_wear ]
+    needs: [ version_bumper, deploy_phone, deploy_wear, build_desktop_macos, build_desktop_windows, build_desktop_linux ]
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -281,8 +359,16 @@ jobs:
         with:
           token: ${{ secrets.GH_PAT }}
 
+      - name: Download Desktop Release Assets
+        uses: actions/download-artifact@v7
+        with:
+          pattern: release-desktop-*
+          path: release-assets
+          merge-multiple: true
+
       - uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ needs.version_bumper.outputs.version_name }}
           name: Release v${{ needs.version_bumper.outputs.version_name }}
-          body: "Automatic release of version ${{ needs.version_bumper.outputs.version_name }} via GitHub Actions to Android and Wear OS."
+          body: "Automatic release of version ${{ needs.version_bumper.outputs.version_name }} via GitHub Actions for Android, Wear OS, macOS, Windows, and Linux."
+          files: release-assets/*
