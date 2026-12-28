@@ -704,6 +704,12 @@ private fun rememberGoogleSignInHandler(
             onFailure = { msg ->
                 googleAccountViewModel.handleIntent(GoogleAccountIntent.ReportError(msg))
             },
+            onStart = {
+                googleAccountViewModel.handleIntent(GoogleAccountIntent.StartSignIn)
+            },
+            onCancelled = {
+                googleAccountViewModel.handleIntent(GoogleAccountIntent.CancelSignIn)
+            },
         )
     var previousGoogleSignedIn by androidx.compose.runtime.remember {
         androidx.compose.runtime.mutableStateOf(isSignedIn)

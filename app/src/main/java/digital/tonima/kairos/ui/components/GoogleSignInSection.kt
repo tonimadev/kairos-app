@@ -1,6 +1,8 @@
 package digital.tonima.kairos.ui.components
 
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.IntentSender
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -30,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
 import digital.tonima.kairos.core.R
 import digital.tonima.kairos.core.ui.theme.Dimensions
@@ -48,42 +51,65 @@ private val GOOGLE_CALENDAR_SCOPES =
 fun rememberGoogleSignInLauncher(
     onTokenReceived: (String) -> Unit,
     onFailure: (String) -> Unit,
+    onStart: () -> Unit = {},
+    onCancelled: () -> Unit = {},
 ): () -> Unit {
     val context = LocalContext.current
+    val activity = context.findActivity()
+    val authClient =
+        activity?.let { Identity.getAuthorizationClient(it) } ?: Identity.getAuthorizationClient(context)
     val failedLabel = stringResource(R.string.google_sign_in_failed)
 
     val launcher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.StartIntentSenderForResult(),
         ) { result ->
-            if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+            val data = result.data
+            if (data != null) {
                 try {
-                    val authResult =
-                        Identity.getAuthorizationClient(
-                            context,
-                        ).getAuthorizationResultFromIntent(result.data)
+                    val authResult = authClient.getAuthorizationResultFromIntent(data)
                     val token = authResult.accessToken
-                    if (!token.isNullOrBlank()) {
+                    if (result.resultCode == Activity.RESULT_OK && !token.isNullOrBlank()) {
                         onTokenReceived(token)
+                    } else if (result.resultCode == Activity.RESULT_CANCELED) {
+                        logcat("GoogleSignIn", LogPriority.INFO) { "Google sign-in cancelled by user." }
+                        onCancelled()
                     } else {
+                        logcat("GoogleSignIn", LogPriority.WARN) {
+                            "Google sign-in returned code=${result.resultCode} without token."
+                        }
                         onFailure(failedLabel)
                     }
                 } catch (e: ApiException) {
                     logcat("GoogleSignIn", LogPriority.WARN) {
                         "Google authorization result failed: ${e.statusCode} ${e.message}"
                     }
-                    onFailure(e.localizedMessage ?: failedLabel)
+                    if (e.statusCode == CommonStatusCodes.CANCELED) {
+                        onCancelled()
+                    } else {
+                        onFailure("${e.statusCode}: ${e.localizedMessage ?: failedLabel}")
+                    }
+                }
+            } else {
+                logcat("GoogleSignIn", LogPriority.WARN) {
+                    "Google sign-in activity finished with resultCode=${result.resultCode} and null data."
+                }
+                if (result.resultCode == Activity.RESULT_CANCELED) {
+                    onCancelled()
+                } else {
+                    onFailure(failedLabel)
                 }
             }
         }
 
     return {
+        onStart()
         val request =
             AuthorizationRequest.Builder()
                 .setRequestedScopes(GOOGLE_CALENDAR_SCOPES)
                 .build()
 
-        Identity.getAuthorizationClient(context)
+        authClient
             .authorize(request)
             .addOnSuccessListener { authResult ->
                 val pendingIntent = authResult.pendingIntent
@@ -101,15 +127,40 @@ fun rememberGoogleSignInLauncher(
                     }
 
                     !token.isNullOrBlank() -> onTokenReceived(token)
-                    else -> onFailure(failedLabel)
+                    else -> {
+                        logcat("GoogleSignIn", LogPriority.WARN) {
+                            "Google authorize returned neither pendingIntent nor accessToken."
+                        }
+                        onFailure(failedLabel)
+                    }
                 }
             }
+            .addOnCanceledListener {
+                logcat("GoogleSignIn", LogPriority.INFO) { "Google authorize task cancelled." }
+                onCancelled()
+            }
             .addOnFailureListener { e ->
-                logcat("GoogleSignIn", LogPriority.WARN) { "Google authorize failed: ${e.message}" }
-                onFailure(e.localizedMessage ?: failedLabel)
+                val code = (e as? ApiException)?.statusCode
+                logcat("GoogleSignIn", LogPriority.WARN) {
+                    "Google authorize failed (code=$code): ${e.message}"
+                }
+                val message =
+                    if (code != null) {
+                        "$code: ${e.localizedMessage ?: failedLabel}"
+                    } else {
+                        e.localizedMessage ?: failedLabel
+                    }
+                onFailure(message)
             }
     }
 }
+
+private tailrec fun Context.findActivity(): Activity? =
+    when (this) {
+        is Activity -> this
+        is ContextWrapper -> baseContext.findActivity()
+        else -> null
+    }
 
 @Composable
 fun GoogleAccountCard(
