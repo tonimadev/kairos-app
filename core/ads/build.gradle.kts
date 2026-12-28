@@ -24,7 +24,9 @@ dependencies {
     implementation(libs.play.services.ads.api)
     implementation(libs.user.messaging.platform)
 
+    testImplementation(libs.androidx.test.core)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
+    testImplementation(libs.robolectric)
 }

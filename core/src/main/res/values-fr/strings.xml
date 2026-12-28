@@ -455,4 +455,10 @@
     <string name="cd_copy_message">Copier le message</string>
     <string name="cd_attach_image">Joindre une image</string>
     <string name="cd_remove_attachment">Supprimer la pièce jointe</string>
+    <string name="google_account_title">Compte Google</string>
+    <string name="google_sign_in">Connecter le compte Google</string>
+    <string name="google_sign_out">Déconnecter</string>
+    <string name="google_account_connected">Connecté</string>
+    <string name="google_sign_in_description">Synchronisez vos événements Google Agenda, vos liens Google Meet et créez des événements directement dans Google Agenda.</string>
+    <string name="google_sign_in_failed">Impossible de se connecter avec Google.</string>
 </resources>

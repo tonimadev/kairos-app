@@ -446,4 +446,10 @@
     <string name="cd_copy_message">বার্তা কপি করুন</string>
     <string name="cd_attach_image">ছবি সংযুক্ত করুন</string>
     <string name="cd_remove_attachment">সংযুক্তি সরান</string>
+    <string name="google_account_title">Google অ্যাকাউন্ট</string>
+    <string name="google_sign_in">Google অ্যাকাউন্ট সংযুক্ত করুন</string>
+    <string name="google_sign_out">সংযোগ বিচ্ছিন্ন করুন</string>
+    <string name="google_account_connected">সংযুক্ত</string>
+    <string name="google_sign_in_description">আপনার Google Calendar ইভেন্ট, Google Meet লিংক সিঙ্ক করুন এবং সরাসরি Google Calendar-এ ইভেন্ট তৈরি করুন।</string>
+    <string name="google_sign_in_failed">Google দিয়ে সাইন ইন করা যায়নি।</string>
 </resources>

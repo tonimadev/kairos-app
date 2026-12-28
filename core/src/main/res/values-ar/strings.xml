@@ -457,4 +457,10 @@
     <string name="cd_copy_message">نسخ الرسالة</string>
     <string name="cd_attach_image">إرفاق صورة</string>
     <string name="cd_remove_attachment">إزالة المرفق</string>
+    <string name="google_account_title">حساب Google</string>
+    <string name="google_sign_in">ربط حساب Google</string>
+    <string name="google_sign_out">قطع الاتصال</string>
+    <string name="google_account_connected">متصل</string>
+    <string name="google_sign_in_description">قم بمزامنة أحداث تقويم Google وروابط Google Meet وأنشئ الأحداث مباشرة في تقويم Google.</string>
+    <string name="google_sign_in_failed">تعذر تسجيل الدخول باستخدام Google.</string>
 </resources>

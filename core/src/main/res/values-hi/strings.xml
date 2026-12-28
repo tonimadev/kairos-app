@@ -453,4 +453,10 @@
     <string name="cd_copy_message">संदेश कॉपी करें</string>
     <string name="cd_attach_image">छवि संलग्न करें</string>
     <string name="cd_remove_attachment">संलग्नक हटाएँ</string>
+    <string name="google_account_title">Google खाता</string>
+    <string name="google_sign_in">Google खाता कनेक्ट करें</string>
+    <string name="google_sign_out">डिस्कनेक्ट करें</string>
+    <string name="google_account_connected">कनेक्टेड</string>
+    <string name="google_sign_in_description">अपने Google Calendar ईवेंट, Google Meet लिंक सिंक करें और सीधे Google Calendar में ईवेंट बनाएं।</string>
+    <string name="google_sign_in_failed">Google से साइन इन नहीं हो सका।</string>
 </resources>

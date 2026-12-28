@@ -51,6 +51,7 @@ protolayout = "1.4.2"
 robolectric = "4.18.1"
 playServicesWearable = "20.0.1"
 playServicesLocation = "21.4.0"
+playServicesAuth = "21.3.0"
 wearRemoteInteractions = "1.2.0"
 androix-test-core = "1.7.0"
 retrofit = "3.0.0"
@@ -107,6 +108,7 @@ androidx-compose-calendar = { group = "com.kizitonwose.calendar", name = "compos
 androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "workManager" }
 androidx-work-testing = { group = "androidx.work", name = "work-testing", version.ref = "workManager" }
 play-services-ads-api = { group = "com.google.android.gms", name = "play-services-ads", version.ref = "playServicesAdsApi" }
+play-services-auth = { group = "com.google.android.gms", name = "play-services-auth", version.ref = "playServicesAuth" }
 user-messaging-platform = { group = "com.google.android.ump", name = "user-messaging-platform", version.ref = "userMessagingPlatform" }
 location-play-services = { group = "com.google.android.gms", name = "play-services-location", version.ref = "playServicesLocation" }
 play-services-wearable = { group = "com.google.android.gms", name = "play-services-wearable", version.ref = "playServicesWearable" }
