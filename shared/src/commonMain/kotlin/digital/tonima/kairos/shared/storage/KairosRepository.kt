@@ -5,6 +5,7 @@ import digital.tonima.kairos.core.model.Event
 import digital.tonima.kairos.core.model.IcsSubscription
 import digital.tonima.kairos.core.model.KairosBackupCodec
 import digital.tonima.kairos.core.model.KairosBackupPayload
+import digital.tonima.kairos.shared.google.GoogleAuthState
 import digital.tonima.kairos.shared.ics.KmpIcsParsedEvent
 import digital.tonima.kairos.shared.ics.KmpIcsParser
 import digital.tonima.kairos.shared.model.ChatMessage
@@ -335,6 +336,14 @@ class KairosRepository(
         text: String,
     ) {
         updateState { current -> current.copy(cachedBriefingDate = dateKey, cachedBriefingText = text) }
+    }
+
+    fun updateGoogleAuthState(authState: GoogleAuthState) {
+        updateState { current -> current.copy(googleAuthState = authState) }
+    }
+
+    fun clearGoogleAuthState() {
+        updateState { current -> current.copy(googleAuthState = GoogleAuthState()) }
     }
 
     fun exportBackupJson(): String {

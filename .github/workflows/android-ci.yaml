@@ -286,6 +286,9 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
       - name: Package macOS DMG
+        env:
+          GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
+          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
         run: ./gradlew :desktopApp:packageDmg --console=plain
       - uses: actions/upload-artifact@v7
         with:
@@ -310,6 +313,9 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
       - name: Package Windows MSI & EXE
+        env:
+          GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
+          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
         run: ./gradlew :desktopApp:packageMsi :desktopApp:packageExe --console=plain
       - uses: actions/upload-artifact@v7
         with:
@@ -336,6 +342,9 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
       - name: Package Linux DEB & Portable Tarball
+        env:
+          GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
+          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
         run: |
           ./gradlew :desktopApp:packageDeb :desktopApp:createDistributable --console=plain
           tar -czf desktopApp/build/kairos-linux-x64.tar.gz -C desktopApp/build/compose/binaries/main/app Kairos

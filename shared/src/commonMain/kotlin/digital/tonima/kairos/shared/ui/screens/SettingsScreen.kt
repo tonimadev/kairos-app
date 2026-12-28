@@ -219,6 +219,55 @@ fun SettingsScreen(
         }
 
         item {
+            SettingsCard(title = state.strings.googleAccountTitle) {
+                val account = state.googleAccount
+                if (account == null) {
+                    Text(state.strings.googleCalendarSignInPrompt, style = MaterialTheme.typography.bodySmall)
+                    Button(
+                        enabled = !state.isSigningInGoogle,
+                        onClick = { onIntent(KairosIntent.SignInWithGoogle) },
+                    ) {
+                        Text(
+                            if (state.isSigningInGoogle) {
+                                state.strings.signingInGoogle
+                            } else {
+                                state.strings.signInWithGoogle
+                            },
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "${account.displayName} (${account.email})",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    OutlinedButton(onClick = { onIntent(KairosIntent.SignOutGoogle) }) {
+                        Text(state.strings.signOut)
+                    }
+                }
+                OutlinedTextField(
+                    value = prefs.googleDesktopClientId,
+                    onValueChange = { id ->
+                        onIntent(KairosIntent.UpdatePreferences { it.copy(googleDesktopClientId = id) })
+                    },
+                    label = { Text(state.strings.googleClientIdLabel) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = prefs.googleDesktopClientSecret,
+                    onValueChange = { secret ->
+                        onIntent(KairosIntent.UpdatePreferences { it.copy(googleDesktopClientSecret = secret) })
+                    },
+                    label = { Text(state.strings.googleClientSecretLabel) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+
+        item {
             SettingsCard(title = state.strings.aiConfigSection) {
                 OutlinedTextField(
                     value = prefs.geminiApiKey,

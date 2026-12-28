@@ -96,6 +96,15 @@ data class KairosStrings(
     val descriptionLabel: String,
     val startTimeLabel: String,
     val endTimeLabel: String,
+    val googleAccountTitle: String,
+    val signInWithGoogle: String,
+    val signOut: String,
+    val signingInGoogle: String,
+    val googleCalendarConnected: String,
+    val googleCalendarSignInPrompt: String,
+    val googleClientIdLabel: String,
+    val googleClientSecretLabel: String,
+    val calendarLabel: String,
     val offlineBriefingStrings: OfflineBriefingStrings,
 )
 
@@ -203,6 +212,15 @@ private val EnglishStrings =
         descriptionLabel = "Description",
         startTimeLabel = "Start (HH:MM)",
         endTimeLabel = "End (HH:MM)",
+        googleAccountTitle = "Google Account & Calendar",
+        signInWithGoogle = "Sign in with Google",
+        signOut = "Sign out",
+        signingInGoogle = "Signing in...",
+        googleCalendarConnected = "Two-way Google Calendar sync active",
+        googleCalendarSignInPrompt = "Sign in with Google to sync calendars, Google Meet links, and events.",
+        googleClientIdLabel = "Desktop OAuth Client ID (optional override)",
+        googleClientSecretLabel = "Desktop OAuth Client Secret (optional override)",
+        calendarLabel = "Calendar",
         offlineBriefingStrings =
             OfflineBriefingStrings(
                 noEvents = "No events scheduled for today.",
@@ -309,6 +327,15 @@ private val PortugueseStrings =
         descriptionLabel = "Descrição",
         startTimeLabel = "Início (HH:MM)",
         endTimeLabel = "Fim (HH:MM)",
+        googleAccountTitle = "Conta Google & Calendário",
+        signInWithGoogle = "Entrar com Google",
+        signOut = "Sair",
+        signingInGoogle = "Conectando...",
+        googleCalendarConnected = "Sincronização bidirecional com Google Calendar ativa",
+        googleCalendarSignInPrompt = "Entre com sua conta Google para sincronizar agendas, links do Meet e eventos.",
+        googleClientIdLabel = "Desktop OAuth Client ID (substituição opcional)",
+        googleClientSecretLabel = "Desktop OAuth Client Secret (substituição opcional)",
+        calendarLabel = "Calendário",
         offlineBriefingStrings =
             OfflineBriefingStrings(
                 noEvents = "Nenhum evento agendado para hoje.",

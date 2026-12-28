@@ -61,6 +61,10 @@ fun CalendarsScreen(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(Dimensions.SpacingNormal),
     ) {
+        item {
+            GoogleCalendarAccountCard(state = state, onIntent = onIntent)
+        }
+
         if (state.capabilities.supportsNativeAppleCalendar) {
             item {
                 Card(
@@ -317,5 +321,69 @@ fun CalendarsScreen(
                 TextButton(onClick = { showAddCalendarDialog = false }) { Text(state.strings.cancelLabel) }
             },
         )
+    }
+}
+
+@Composable
+private fun GoogleCalendarAccountCard(
+    state: KairosAppUiState,
+    onIntent: (KairosIntent) -> Unit,
+) {
+    val account = state.googleAccount
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        shape = RoundedCornerShape(Dimensions.RadiusLarge),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(Dimensions.PaddingNormal),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = state.strings.googleAccountTitle,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            if (account == null) {
+                Text(
+                    text = state.strings.googleCalendarSignInPrompt,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Button(
+                    enabled = !state.isSigningInGoogle,
+                    onClick = { onIntent(KairosIntent.SignInWithGoogle) },
+                ) {
+                    Text(
+                        if (state.isSigningInGoogle) {
+                            state.strings.signingInGoogle
+                        } else {
+                            state.strings.signInWithGoogle
+                        },
+                    )
+                }
+            } else {
+                Text(
+                    text = "${account.displayName} (${account.email})",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = state.strings.googleCalendarConnected,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { onIntent(KairosIntent.SyncAll) }) {
+                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(state.strings.syncNow)
+                    }
+                    OutlinedButton(onClick = { onIntent(KairosIntent.SignOutGoogle) }) {
+                        Text(state.strings.signOut)
+                    }
+                }
+            }
+        }
     }
 }
