@@ -12,6 +12,15 @@ import digital.tonima.kairos.shared.ai.AiReplyResult
 import digital.tonima.kairos.shared.ai.KairosAiService
 import digital.tonima.kairos.shared.alarm.AlarmEngine
 import digital.tonima.kairos.shared.alarm.AlarmRuntimeController
+import digital.tonima.kairos.shared.google.GoogleAccountProfile
+import digital.tonima.kairos.shared.google.GoogleAuthResult
+import digital.tonima.kairos.shared.google.GoogleAuthState
+import digital.tonima.kairos.shared.google.GoogleCalendarApiService
+import digital.tonima.kairos.shared.google.GoogleCalendarRecord
+import digital.tonima.kairos.shared.google.GoogleEventRecord
+import digital.tonima.kairos.shared.google.GoogleOAuthConfig
+import digital.tonima.kairos.shared.google.GoogleOAuthService
+import digital.tonima.kairos.shared.google.PkceGenerator
 import digital.tonima.kairos.shared.i18n.KairosStrings
 import digital.tonima.kairos.shared.i18n.resolveStrings
 import digital.tonima.kairos.shared.ics.KmpIcsParser
@@ -78,6 +87,8 @@ data class KairosAppUiState(
     val chatSessions: List<ChatSession> = emptyList(),
     val activeChatSessionId: String? = null,
     val isSendingChat: Boolean = false,
+    val googleAccount: GoogleAccountProfile? = null,
+    val isSigningInGoogle: Boolean = false,
 ) {
     val allEvents: List<Event>
         get() = eventsWithCalendar.map { it.first }
@@ -177,6 +188,10 @@ sealed interface KairosIntent {
     data class OpenUrl(val url: String) : KairosIntent
 
     data object ClearStatusMessage : KairosIntent
+
+    data object SignInWithGoogle : KairosIntent
+
+    data object SignOutGoogle : KairosIntent
 }
 
 @OptIn(ExperimentalTime::class)
@@ -187,6 +202,8 @@ class KairosAppController(
     private val repository = KairosRepository(services.storage)
     private val icsSyncService = KmpIcsSyncService(services.httpClient)
     private val aiService = KairosAiService(services.httpClient)
+    private val googleOAuthService = GoogleOAuthService(services.httpClient)
+    private val googleCalendarService = GoogleCalendarApiService(services.httpClient)
     private val timeZone = TimeZone.currentSystemDefault()
 
     private val alarmController =
@@ -212,6 +229,8 @@ class KairosAppController(
 
     private var nativeCalendars: List<DeviceCalendar> = emptyList()
     private var nativeEventsWithCal: List<Pair<Event, Long>> = emptyList()
+    private var googleCalendarRecords: List<GoogleCalendarRecord> = emptyList()
+    private var googleEventRecords: List<GoogleEventRecord> = emptyList()
 
     init {
         alarmController.startMonitoring()
@@ -232,6 +251,7 @@ class KairosAppController(
                         activeChatSessionId =
                             current.activeChatSessionId ?: persisted.chatSessions.firstOrNull()?.id,
                         aiBriefing = persisted.cachedBriefingText ?: current.aiBriefing,
+                        googleAccount = persisted.googleAuthState.profile,
                     )
                 }
                 rebuildMergedAgenda()
@@ -262,8 +282,8 @@ class KairosAppController(
             is KairosIntent.ToggleEventAlarm -> onToggleEventAlarm(intent.eventId, intent.enabled)
             is KairosIntent.CreateLocalCalendar -> repository.createLocalCalendar(intent.name, intent.color)
             is KairosIntent.DeleteLocalCalendar -> repository.deleteLocalCalendar(intent.calendarId)
-            is KairosIntent.SaveEvent -> repository.createOrUpdateLocalEvent(intent.event)
-            is KairosIntent.DeleteEvent -> repository.deleteLocalEvent(intent.eventId)
+            is KairosIntent.SaveEvent -> onSaveEvent(intent.event)
+            is KairosIntent.DeleteEvent -> onDeleteEvent(intent.eventId)
             is KairosIntent.AddChecklistItem -> {
                 repository.addChecklistItem(intent.eventId, intent.text)
                 alarmController.refreshChecklistForActiveAlarm()
@@ -323,6 +343,8 @@ class KairosAppController(
             KairosIntent.ImportBackup -> onImportBackup()
             is KairosIntent.OpenUrl -> services.urlOpener.openUrl(intent.url)
             KairosIntent.ClearStatusMessage -> _uiState.update { it.copy(statusMessage = null) }
+            KairosIntent.SignInWithGoogle -> onSignInWithGoogle()
+            KairosIntent.SignOutGoogle -> onSignOutGoogle()
         }
     }
 
@@ -351,9 +373,209 @@ class KairosAppController(
                     syncSingleSubscriptionInternal(sub)
                 }
             }
+            syncGoogleCalendarsInternal()
             _uiState.update { it.copy(hasNativeCalendarPermission = hasPerm, isSyncing = false) }
             rebuildMergedAgenda()
         }
+    }
+
+    private fun onSignInWithGoogle() {
+        val config = resolveEffectiveOAuthConfig()
+        if (config.clientId.isBlank()) {
+            _uiState.update {
+                it.copy(statusMessage = "Google OAuth Client ID is not configured. Set it in Settings.")
+            }
+            return
+        }
+        scope.launch {
+            _uiState.update { it.copy(isSigningInGoogle = true) }
+            val verifier = PkceGenerator.generateCodeVerifier()
+            val challenge = PkceGenerator.codeChallengeS256(verifier)
+            val oauthState = PkceGenerator.generateOAuthState()
+            val authResult =
+                services.googleAuthBridge.requestAuthorizationCode(
+                    clientId = config.clientId,
+                    scopes = GoogleOAuthService.SCOPES,
+                    codeChallenge = challenge,
+                    state = oauthState,
+                )
+            when (authResult) {
+                is GoogleAuthResult.Success -> {
+                    val tokensResult =
+                        googleOAuthService.exchangeCodeForTokens(
+                            clientId = config.clientId,
+                            clientSecret = config.clientSecret,
+                            code = authResult.code,
+                            codeVerifier = verifier,
+                            redirectUri = authResult.redirectUri,
+                        )
+                    tokensResult.fold(
+                        onSuccess = { tokens ->
+                            val profileResult = googleOAuthService.fetchUserProfile(tokens.accessToken)
+                            profileResult.fold(
+                                onSuccess = { profile ->
+                                    repository.updateGoogleAuthState(GoogleAuthState(profile, tokens))
+                                    _uiState.update {
+                                        it.copy(
+                                            isSigningInGoogle = false,
+                                            statusMessage = "Signed in as ${profile.email}",
+                                        )
+                                    }
+                                    refreshAll(syncSubscriptions = false)
+                                },
+                                onFailure = { err ->
+                                    _uiState.update {
+                                        it.copy(isSigningInGoogle = false, statusMessage = err.message)
+                                    }
+                                },
+                            )
+                        },
+                        onFailure = { err ->
+                            _uiState.update { it.copy(isSigningInGoogle = false, statusMessage = err.message) }
+                        },
+                    )
+                }
+                GoogleAuthResult.Cancelled ->
+                    _uiState.update { it.copy(isSigningInGoogle = false) }
+                is GoogleAuthResult.Error ->
+                    _uiState.update { it.copy(isSigningInGoogle = false, statusMessage = authResult.message) }
+            }
+        }
+    }
+
+    private fun onSignOutGoogle() {
+        val tokens = repository.state.value.googleAuthState.tokens
+        scope.launch {
+            if (tokens != null) {
+                googleOAuthService.revokeToken(tokens.refreshToken ?: tokens.accessToken)
+            }
+            googleCalendarRecords = emptyList()
+            googleEventRecords = emptyList()
+            repository.clearGoogleAuthState()
+            _uiState.update { it.copy(statusMessage = "Signed out of Google.") }
+            rebuildMergedAgenda()
+        }
+    }
+
+    private fun onSaveEvent(event: StoredEvent) {
+        val googleCal = googleCalendarRecords.firstOrNull { it.deviceCalendar.id == event.calendarId }
+        if (googleCal == null) {
+            repository.createOrUpdateLocalEvent(event)
+            return
+        }
+        scope.launch {
+            val token = getValidGoogleAccessToken()
+            if (token == null) {
+                _uiState.update { it.copy(statusMessage = "Google session expired. Please sign in again.") }
+                return@launch
+            }
+            val result =
+                googleCalendarService.createEvent(
+                    accessToken = token,
+                    googleCalendarId = googleCal.googleCalendarId,
+                    title = event.title,
+                    startMillis = event.startTime,
+                    endMillis = event.endTime,
+                    isAllDay = event.isAllDay,
+                    location = event.location,
+                    description = event.description,
+                    timeZone = timeZone,
+                )
+            result.fold(
+                onSuccess = {
+                    _uiState.update { it.copy(statusMessage = "Saved to Google Calendar.") }
+                    refreshAll(syncSubscriptions = false)
+                },
+                onFailure = { err -> _uiState.update { it.copy(statusMessage = err.message) } },
+            )
+        }
+    }
+
+    private fun onDeleteEvent(eventId: Long) {
+        val googleEv = googleEventRecords.firstOrNull { it.event.id == eventId }
+        if (googleEv == null) {
+            repository.deleteLocalEvent(eventId)
+            return
+        }
+        scope.launch {
+            val token = getValidGoogleAccessToken() ?: return@launch
+            val result =
+                googleCalendarService.deleteEvent(
+                    accessToken = token,
+                    googleCalendarId = googleEv.googleCalendarId,
+                    googleEventId = googleEv.googleEventId,
+                )
+            result.fold(
+                onSuccess = {
+                    _uiState.update { it.copy(statusMessage = "Deleted from Google Calendar.") }
+                    refreshAll(syncSubscriptions = false)
+                },
+                onFailure = { err -> _uiState.update { it.copy(statusMessage = err.message) } },
+            )
+        }
+    }
+
+    private suspend fun syncGoogleCalendarsInternal() {
+        val authState = repository.state.value.googleAuthState
+        if (!authState.isSignedIn) {
+            googleCalendarRecords = emptyList()
+            googleEventRecords = emptyList()
+            return
+        }
+        val token = getValidGoogleAccessToken() ?: return
+        val calResult = googleCalendarService.listCalendars(token)
+        val calendars = calResult.getOrNull() ?: return
+        googleCalendarRecords = calendars
+
+        val enabledIds = repository.state.value.preferences.enabledCalendarIds
+        val (winStart, winEnd) = currentWindowRange()
+        val fetchedEvents = mutableListOf<GoogleEventRecord>()
+        for (cal in calendars) {
+            if (enabledIds.isNotEmpty() && cal.deviceCalendar.id !in enabledIds) continue
+            val evRes =
+                googleCalendarService.listEvents(
+                    accessToken = token,
+                    googleCalendarId = cal.googleCalendarId,
+                    calendarNumericId = cal.deviceCalendar.id,
+                    calendarColor = cal.deviceCalendar.color,
+                    timeMinMillis = winStart,
+                    timeMaxMillis = winEnd,
+                )
+            evRes.getOrNull()?.let { fetchedEvents.addAll(it) }
+        }
+        googleEventRecords = fetchedEvents
+    }
+
+    private suspend fun getValidGoogleAccessToken(): String? {
+        val authState = repository.state.value.googleAuthState
+        val tokens = authState.tokens ?: return null
+        val now = Clock.System.now().toEpochMilliseconds()
+        if (tokens.expiresAtEpochMillis - now > TOKEN_REFRESH_BUFFER_MS) {
+            return tokens.accessToken
+        }
+        val refreshToken = tokens.refreshToken ?: return null
+        val config = resolveEffectiveOAuthConfig()
+        if (config.clientId.isBlank()) return null
+        val refreshed =
+            googleOAuthService.refreshAccessToken(
+                clientId = config.clientId,
+                clientSecret = config.clientSecret,
+                refreshToken = refreshToken,
+            ).getOrNull() ?: return null
+        repository.updateGoogleAuthState(authState.copy(tokens = refreshed))
+        return refreshed.accessToken
+    }
+
+    private fun resolveEffectiveOAuthConfig(): GoogleOAuthConfig {
+        val prefs = repository.state.value.preferences
+        val platformConfig = services.googleAuthBridge.defaultOAuthConfig()
+        val clientId = prefs.googleDesktopClientId.trim().ifBlank { platformConfig.clientId }
+        val clientSecret = prefs.googleDesktopClientSecret.trim().ifBlank { platformConfig.clientSecret }
+        return GoogleOAuthConfig(
+            clientId = clientId,
+            clientSecret = clientSecret,
+            redirectUri = platformConfig.redirectUri,
+        )
     }
 
     private fun onChangeMonth(delta: Int) {
@@ -604,8 +826,12 @@ class KairosAppController(
                 val now = Clock.System.now().toEpochMilliseconds()
                 val start = action.startTimeMillis ?: (now + 3_600_000L)
                 val end = action.endTimeMillis ?: (start + 1_800_000L)
-                val defaultCalId = repository.state.value.localCalendars.firstOrNull()?.id ?: 1L
-                repository.createOrUpdateLocalEvent(
+                val targetGoogleCal = googleCalendarRecords.firstOrNull { it.deviceCalendar.isWritable }
+                val defaultCalId =
+                    targetGoogleCal?.deviceCalendar?.id
+                        ?: repository.state.value.localCalendars.firstOrNull()?.id
+                        ?: 1L
+                onSaveEvent(
                     StoredEvent(
                         id = 0L,
                         calendarId = defaultCalId,
@@ -657,8 +883,11 @@ class KairosAppController(
         val prefs = persisted.preferences
         val (winStart, winEnd) = currentWindowRange()
         val localExpanded = repository.getExpandedLocalEvents(winStart, winEnd, timeZone)
-        val allCalendars = persisted.localCalendars.map { it.toDeviceCalendar() } + nativeCalendars
-        val mergedRaw = (localExpanded + nativeEventsWithCal)
+        val googleCalendars = googleCalendarRecords.map { it.deviceCalendar }
+        val googleEventsWithCal = googleEventRecords.map { it.event to it.calendarNumericId }
+        val allCalendars =
+            persisted.localCalendars.map { it.toDeviceCalendar() } + googleCalendars + nativeCalendars
+        val mergedRaw = (localExpanded + googleEventsWithCal + nativeEventsWithCal)
 
         val annotatedEvents =
             AlarmEngine.annotateConflictsAndBackToBack(mergedRaw.map { it.first }, timeZone)
@@ -722,5 +951,9 @@ class KairosAppController(
     private fun resolveEffectiveLanguage(): String {
         val code = repository.state.value.preferences.languageCode
         return if (code == "system") systemLanguageCode() else code
+    }
+
+    companion object {
+        private const val TOKEN_REFRESH_BUFFER_MS = 60_000L
     }
 }

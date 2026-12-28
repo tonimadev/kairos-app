@@ -20,6 +20,19 @@
 	<string>3.0.46</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>KairosGoogleIosClientId</key>
+	<string>586624474273-j3atu7covb78dl82n7afi0rdnftflr5g.apps.googleusercontent.com</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.586624474273-j3atu7covb78dl82n7afi0rdnftflr5g</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCalendarsFullAccessUsageDescription</key>

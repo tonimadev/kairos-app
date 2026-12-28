@@ -1,5 +1,6 @@
 package digital.tonima.kairos.shared.platform
 
+import digital.tonima.kairos.shared.google.IosGoogleAuthBridge
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -61,5 +62,6 @@ actual fun createPlatformServices(): KairosPlatformServices {
         urlOpener = IosUrlOpener(),
         filePicker = IosFilePicker(storage),
         httpClient = createPlatformHttpClient(),
+        googleAuthBridge = IosGoogleAuthBridge(),
     )
 }

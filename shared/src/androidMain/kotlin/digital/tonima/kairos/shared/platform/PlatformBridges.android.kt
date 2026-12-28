@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import digital.tonima.kairos.core.model.DeviceCalendar
 import digital.tonima.kairos.core.model.Event
+import digital.tonima.kairos.shared.google.AndroidStubGoogleAuthBridge
 import digital.tonima.kairos.shared.model.ActiveAlarm
 import digital.tonima.kairos.shared.model.PlatformCapabilities
 import digital.tonima.kairos.shared.model.ScheduledAlarmEntry
@@ -152,5 +153,6 @@ actual fun createPlatformServices(): KairosPlatformServices {
         urlOpener = AndroidUrlOpener(),
         filePicker = AndroidFilePicker(storage),
         httpClient = createPlatformHttpClient(),
+        googleAuthBridge = AndroidStubGoogleAuthBridge(),
     )
 }

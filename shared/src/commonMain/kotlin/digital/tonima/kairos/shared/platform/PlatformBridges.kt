@@ -2,6 +2,8 @@ package digital.tonima.kairos.shared.platform
 
 import digital.tonima.kairos.core.model.DeviceCalendar
 import digital.tonima.kairos.core.model.Event
+import digital.tonima.kairos.shared.google.GoogleAuthResult
+import digital.tonima.kairos.shared.google.GoogleOAuthConfig
 import digital.tonima.kairos.shared.model.ActiveAlarm
 import digital.tonima.kairos.shared.model.PlatformCapabilities
 import digital.tonima.kairos.shared.model.ScheduledAlarmEntry
@@ -78,6 +80,17 @@ interface PlatformFilePicker {
     ): Boolean
 }
 
+interface PlatformGoogleAuthBridge {
+    fun defaultOAuthConfig(): GoogleOAuthConfig
+
+    suspend fun requestAuthorizationCode(
+        clientId: String,
+        scopes: List<String>,
+        codeChallenge: String,
+        state: String,
+    ): GoogleAuthResult
+}
+
 data class KairosPlatformServices(
     val storage: PlatformStorage,
     val calendarBridge: PlatformCalendarBridge,
@@ -85,6 +98,7 @@ data class KairosPlatformServices(
     val urlOpener: PlatformUrlOpener,
     val filePicker: PlatformFilePicker,
     val httpClient: HttpClient,
+    val googleAuthBridge: PlatformGoogleAuthBridge,
 )
 
 expect fun createPlatformHttpClient(): HttpClient

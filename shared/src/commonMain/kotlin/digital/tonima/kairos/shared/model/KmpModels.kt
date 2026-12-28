@@ -8,6 +8,7 @@ import digital.tonima.kairos.core.model.DeviceCalendar
 import digital.tonima.kairos.core.model.Event
 import digital.tonima.kairos.core.model.IcsSubscription
 import digital.tonima.kairos.core.model.MathChallenge
+import digital.tonima.kairos.shared.google.GoogleAuthState
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -41,6 +42,8 @@ data class KmpPreferences(
     val geminiModel: String = DEFAULT_GEMINI_MODEL,
     val languageCode: String = "system",
     val appleCalendarSyncEnabled: Boolean = true,
+    val googleDesktopClientId: String = "",
+    val googleDesktopClientSecret: String = "",
 ) {
     companion object {
         const val DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
@@ -122,6 +125,7 @@ data class KairosPersistedState(
     val chatSessions: List<ChatSession> = emptyList(),
     val cachedBriefingDate: String? = null,
     val cachedBriefingText: String? = null,
+    val googleAuthState: GoogleAuthState = GoogleAuthState(),
 ) {
     companion object {
         fun defaultLocalCalendars(): List<StoredCalendar> =

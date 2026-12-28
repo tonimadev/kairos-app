@@ -233,6 +233,16 @@ private fun DesktopShell(
 
                 Spacer(Modifier.weight(1f))
 
+                state.googleAccount?.let { account ->
+                    Text(
+                        text = account.email,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
                 NextAlarmMiniCard(state = state)
             }
 

@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +36,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -526,7 +529,7 @@ private fun AgendaEventCard(
     }
 }
 
-@OptIn(ExperimentalTime::class)
+@OptIn(ExperimentalTime::class, ExperimentalLayoutApi::class)
 @Composable
 fun CreateEditEventDialog(
     strings: KairosStrings,
@@ -543,7 +546,9 @@ fun CreateEditEventDialog(
     var isAllDay by remember { mutableStateOf(initialEvent?.isAllDay ?: false) }
     var startTimeStr by remember { mutableStateOf("09:00") }
     var endTimeStr by remember { mutableStateOf("10:00") }
-    val targetCalendarId = calendars.firstOrNull()?.id ?: 1L
+    var selectedCalendarId by remember {
+        mutableStateOf(initialEvent?.calendarId ?: calendars.firstOrNull()?.id ?: 1L)
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -557,6 +562,18 @@ fun CreateEditEventDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (calendars.size > 1) {
+                    Text(strings.calendarLabel, style = MaterialTheme.typography.labelSmall)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        calendars.take(6).forEach { cal ->
+                            FilterChip(
+                                selected = selectedCalendarId == cal.id,
+                                onClick = { selectedCalendarId = cal.id },
+                                label = { Text(cal.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            )
+                        }
+                    }
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -625,7 +642,7 @@ fun CreateEditEventDialog(
                     onSave(
                         StoredEvent(
                             id = initialEvent?.id ?: 0L,
-                            calendarId = initialEvent?.calendarId ?: targetCalendarId,
+                            calendarId = selectedCalendarId,
                             title = title.trim(),
                             startTime = startMs,
                             endTime = endMs,

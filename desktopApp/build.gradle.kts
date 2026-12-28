@@ -1,4 +1,6 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import java.io.FileInputStream
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.compose.multiplatform)
@@ -27,7 +29,15 @@ compose.desktop {
             packageVersion = rootProject.extra["APP_VERSION_NAME"].toString()
             vendor = "Tonima Digital"
             description = "Kairós - Calendar Alarms & AI Assistant"
-            modules("java.desktop", "java.logging", "java.naming", "java.net.http", "java.prefs", "jdk.crypto.ec")
+            modules(
+                "java.desktop",
+                "java.logging",
+                "java.naming",
+                "java.net.http",
+                "java.prefs",
+                "jdk.crypto.ec",
+                "jdk.httpserver",
+            )
 
             macOS {
                 bundleID = "digital.tonima.kairos"
@@ -56,4 +66,41 @@ compose.desktop {
             }
         }
     }
+}
+
+val generatedOAuthDir = layout.buildDirectory.dir("generated/oauth-resources")
+
+val generateOAuthConfig =
+    tasks.register("generateOAuthConfig") {
+        val outputDir = generatedOAuthDir
+        val localFile = rootProject.file("local.properties")
+        val envClientId = providers.environmentVariable("GOOGLE_DESKTOP_CLIENT_ID")
+        val envClientSecret = providers.environmentVariable("GOOGLE_DESKTOP_CLIENT_SECRET")
+        outputs.dir(outputDir)
+
+        doLast {
+            val localProps = Properties()
+            if (localFile.exists()) {
+                FileInputStream(localFile).use { localProps.load(it) }
+            }
+            val clientId =
+                envClientId.orNull?.takeIf { it.isNotBlank() }
+                    ?: localProps.getProperty("GOOGLE_DESKTOP_CLIENT_ID").orEmpty()
+            val clientSecret =
+                envClientSecret.orNull?.takeIf { it.isNotBlank() }
+                    ?: localProps.getProperty("GOOGLE_DESKTOP_CLIENT_SECRET").orEmpty()
+
+            val outFile = outputDir.get().file("kairos-oauth.properties").asFile
+            outFile.parentFile.mkdirs()
+            outFile.writeText(
+                "google.desktop.client.id=$clientId\ngoogle.desktop.client.secret=$clientSecret\n",
+                Charsets.UTF_8,
+            )
+        }
+    }
+
+sourceSets["main"].resources.srcDir(generatedOAuthDir)
+
+tasks.named("processResources") {
+    dependsOn(generateOAuthConfig)
 }
