@@ -26,7 +26,12 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb)
             packageName = "Kairos"
-            packageVersion = (findProperty("APP_VERSION_NAME") ?: rootProject.extra["APP_VERSION_NAME"]).toString()
+            packageVersion =
+                (
+                    System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() }
+                        ?: findProperty("APP_VERSION_NAME")?.toString()
+                        ?: rootProject.extra["APP_VERSION_NAME"].toString()
+                )
             vendor = "Tonima Digital"
             description = "Kairós - Calendar Alarms & AI Assistant"
             modules(

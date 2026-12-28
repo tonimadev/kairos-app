@@ -302,9 +302,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
       - name: Package macOS DMG
         env:
+          APP_VERSION_NAME: ${{ needs.version_bumper.outputs.version_name }}
           GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
           GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
-        run: ./gradlew :desktopApp:packageDmg -PAPP_VERSION_NAME=${{ needs.version_bumper.outputs.version_name }} --console=plain
+        run: ./gradlew :desktopApp:packageDmg --console=plain
       - uses: actions/upload-artifact@v7
         with:
           name: release-desktop-macos
@@ -329,9 +330,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
       - name: Package Windows MSI & EXE
         env:
+          APP_VERSION_NAME: ${{ needs.version_bumper.outputs.version_name }}
           GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
           GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
-        run: ./gradlew :desktopApp:packageMsi :desktopApp:packageExe -PAPP_VERSION_NAME=${{ needs.version_bumper.outputs.version_name }} --console=plain
+        run: ./gradlew :desktopApp:packageMsi :desktopApp:packageExe --console=plain
       - uses: actions/upload-artifact@v7
         with:
           name: release-desktop-windows
@@ -358,10 +360,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
       - name: Package Linux DEB & Portable Tarball
         env:
+          APP_VERSION_NAME: ${{ needs.version_bumper.outputs.version_name }}
           GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
           GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
         run: |
-          ./gradlew :desktopApp:packageDeb :desktopApp:createDistributable -PAPP_VERSION_NAME=${{ needs.version_bumper.outputs.version_name }} --console=plain
+          ./gradlew :desktopApp:packageDeb :desktopApp:createDistributable --console=plain
           tar -czf desktopApp/build/kairos-linux-x64.tar.gz -C desktopApp/build/compose/binaries/main/app Kairos
       - uses: actions/upload-artifact@v7
         with:
