@@ -10,6 +10,10 @@ Kairós is a Kotlin Multiplatform application that transforms your calendar appo
 
 - **Android & Wear OS**: <a href='https://play.google.com/store/apps/details?id=digital.tonima.kairos' target="_blank" rel="noopener noreferrer"><img alt='Get it on Google Play' src='https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png' width='180'/></a>
 - **Desktop Installers (macOS `.dmg`, Windows `.msi` / `.exe`, Linux `.deb` / `.tar.gz`)**: [Latest GitHub Releases](https://github.com/tonimadev/kairos-app/releases/latest)
+  - **macOS note:** The `.dmg` is currently unsigned/notarized. After dragging `Kairos.app` to `/Applications`, if macOS Gatekeeper blocks it (or reports it as damaged), run once in Terminal:
+    ```bash
+    xattr -dr com.apple.quarantine /Applications/Kairos.app
+    ```
 
 ---
 
