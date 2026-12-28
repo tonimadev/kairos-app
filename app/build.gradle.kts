@@ -149,6 +149,22 @@ android {
     androidResources {
         // Lists the app's translations in the system per-app language picker (Android 13+).
         generateLocaleConfig = true
+        localeFilters +=
+            listOf(
+                "en",
+                "ar",
+                "bn",
+                "de",
+                "es",
+                "fa",
+                "fr",
+                "hi",
+                "ja",
+                "pt",
+                "ru",
+                "ur",
+                "zh",
+            )
     }
     buildFeatures {
         compose = true
