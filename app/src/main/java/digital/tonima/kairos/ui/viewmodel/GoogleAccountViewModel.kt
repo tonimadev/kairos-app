@@ -22,6 +22,10 @@ data class GoogleAccountUiState(
 )
 
 sealed interface GoogleAccountIntent {
+    data object StartSignIn : GoogleAccountIntent
+
+    data object CancelSignIn : GoogleAccountIntent
+
     data class CompleteSignIn(
         val accessToken: String,
         val expiresInSeconds: Long = 3600L,
@@ -64,6 +68,15 @@ class GoogleAccountViewModel
 
         fun handleIntent(intent: GoogleAccountIntent) {
             when (intent) {
+                GoogleAccountIntent.StartSignIn -> {
+                    isLoading.value = true
+                    errorMessage.value = null
+                }
+
+                GoogleAccountIntent.CancelSignIn -> {
+                    isLoading.value = false
+                }
+
                 is GoogleAccountIntent.CompleteSignIn -> {
                     viewModelScope.launch {
                         isLoading.value = true
