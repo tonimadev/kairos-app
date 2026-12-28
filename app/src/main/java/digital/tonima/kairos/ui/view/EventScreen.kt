@@ -130,7 +130,10 @@ import digital.tonima.kairos.ui.components.InsightsContent
 import digital.tonima.kairos.ui.components.MainContent
 import digital.tonima.kairos.ui.components.PermissionGate
 import digital.tonima.kairos.ui.components.SettingsActions
+import digital.tonima.kairos.ui.components.rememberGoogleSignInLauncher
 import digital.tonima.kairos.ui.viewmodel.AgendaExtrasViewModel
+import digital.tonima.kairos.ui.viewmodel.GoogleAccountIntent
+import digital.tonima.kairos.ui.viewmodel.GoogleAccountViewModel
 import digital.tonima.kairos.ui.viewmodel.OfflineBriefingUiState
 import logcat.LogPriority
 import logcat.logcat
@@ -386,11 +389,7 @@ fun EventScreen(
                     }
                 }
                 entry<SettingsNavKey.Root> {
-                    SettingsScreen(
-                        uiState = uiState,
-                        settingsUiState = settingsUiState,
-                        settingsActions = settingsActions,
-                    )
+                    SettingsNavEntry(uiState, settingsUiState, settingsActions, eventViewModel)
                 }
                 entry<AiNavKey.ChatHistory> {
                     ChatHistoryScreen(
@@ -662,6 +661,61 @@ private fun EventScreenTabContent(
             onSpeakOfflineBriefing = onSpeakOfflineBriefing,
         )
     }
+}
+
+@Composable
+private fun SettingsNavEntry(
+    uiState: EventScreenUiState,
+    settingsUiState: SettingsUiState,
+    settingsActions: SettingsActions,
+    eventViewModel: EventViewModel,
+    googleAccountViewModel: GoogleAccountViewModel = hiltViewModel(),
+) {
+    val googleAccountUiState by googleAccountViewModel.uiState.collectAsStateWithLifecycle()
+    val launchGoogleSignIn =
+        rememberGoogleSignInHandler(
+            googleAccountViewModel = googleAccountViewModel,
+            eventViewModel = eventViewModel,
+            isSignedIn = googleAccountUiState.account.isSignedIn,
+        )
+    SettingsScreen(
+        uiState = uiState,
+        settingsUiState = settingsUiState,
+        settingsActions = settingsActions,
+        googleAccountUiState = googleAccountUiState,
+        onGoogleSignInClick = launchGoogleSignIn,
+        onGoogleSignOutClick = {
+            googleAccountViewModel.handleIntent(GoogleAccountIntent.SignOut)
+        },
+    )
+}
+
+@Composable
+private fun rememberGoogleSignInHandler(
+    googleAccountViewModel: GoogleAccountViewModel,
+    eventViewModel: EventViewModel,
+    isSignedIn: Boolean,
+): () -> Unit {
+    val launchGoogleSignIn =
+        rememberGoogleSignInLauncher(
+            onTokenReceived = { token ->
+                googleAccountViewModel.handleIntent(GoogleAccountIntent.CompleteSignIn(token))
+            },
+            onFailure = { msg ->
+                googleAccountViewModel.handleIntent(GoogleAccountIntent.ReportError(msg))
+            },
+        )
+    var previousGoogleSignedIn by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(isSignedIn)
+    }
+    androidx.compose.runtime.LaunchedEffect(isSignedIn) {
+        if (isSignedIn != previousGoogleSignedIn) {
+            previousGoogleSignedIn = isSignedIn
+            eventViewModel.handleIntent(digital.tonima.core.viewmodel.EventIntent.LoadCalendars)
+            eventViewModel.handleIntent(RefreshEvents)
+        }
+    }
+    return launchGoogleSignIn
 }
 
 @Preview(name = "Phone", device = Devices.PHONE, showBackground = true)

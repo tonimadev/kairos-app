@@ -456,4 +456,10 @@
     <string name="cd_copy_message">Копировать сообщение</string>
     <string name="cd_attach_image">Прикрепить изображение</string>
     <string name="cd_remove_attachment">Удалить вложение</string>
+    <string name="google_account_title">Аккаунт Google</string>
+    <string name="google_sign_in">Подключить аккаунт Google</string>
+    <string name="google_sign_out">Отключить</string>
+    <string name="google_account_connected">Подключено</string>
+    <string name="google_sign_in_description">Синхронизируйте события Google Календаря и ссылки Google Meet и создавайте события прямо в Google Календаре.</string>
+    <string name="google_sign_in_failed">Не удалось войти через Google.</string>
 </resources>

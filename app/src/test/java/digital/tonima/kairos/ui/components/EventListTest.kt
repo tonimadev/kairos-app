@@ -4,11 +4,14 @@ import android.app.Application
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.collect.ImmutableList
@@ -186,6 +189,56 @@ class EventListTest {
                     ),
                 aiActions = AiActions(onSubscriptionRequest = { upgradeRequests++ }),
             )
+        }
+    }
+
+    @Test
+    fun `renders all events of the day including duplicate startTime when native ad is interleaved`() {
+        val sameDayEvents =
+            listOf(
+                event(101L, "Evento A", 9),
+                event(102L, "Evento B", 9),
+                event(103L, "Evento C", 11),
+                event(104L, "Evento D", 13),
+                event(105L, "Evento E", 15),
+                event(106L, "Evento F", 17),
+            )
+
+        compose.setContent {
+            EventList(
+                uiState =
+                    EventScreenUiState(
+                        selectedDate = today,
+                        isAiUser = false,
+                    ),
+                aiUiState = AiUiState(),
+                settingsUiState = SettingsUiState(isGlobalAlarmEnabled = true),
+                eventsByDate = ImmutableMap.of(today, ImmutableList.copyOf(sameDayEvents)),
+                eventActions =
+                    EventActions(
+                        onRefresh = {},
+                        onEventToggle = { _, _, _ -> },
+                        onEventVibrateToggle = { _, _ -> },
+                        onMonthChanged = {},
+                        onDateSelected = {},
+                        onEventClick = {},
+                        onReturnToToday = {},
+                        onSearchQueryChanged = {},
+                    ),
+                aiActions = AiActions(onSubscriptionRequest = {}),
+                isProUser = false,
+                adCountOverride = 1,
+                nativeAdSlot = { index ->
+                    androidx.compose.material3.Text("Ad Slot $index")
+                },
+            )
+        }
+
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Ad Slot 0"))
+        compose.onNodeWithText("Ad Slot 0").assertExists()
+        sameDayEvents.forEach { ev ->
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText(ev.title))
+            compose.onNodeWithText(ev.title).assertExists()
         }
     }
 

@@ -32,8 +32,11 @@ class CalendarRepositoryImpl
     @Inject
     constructor(
         @ApplicationContext private val context: Context,
+        private val googleAuthRepository: AndroidGoogleAuthRepository? = null,
     ) :
     CalendarRepository {
+        constructor(context: Context) : this(context = context, googleAuthRepository = null)
+
         // Whether querying the "event_type" projection column is currently believed to work.
         // SDK_INT >= 34 is necessary but NOT sufficient: some OEM/ROM CalendarProvider
         // implementations (and some emulator images) don't expose this column even on
@@ -125,7 +128,8 @@ class CalendarRepositoryImpl
             withContext(Dispatchers.IO) {
                 if (!hasCalendarPermission()) {
                     logcat { "Tentativa de aceder aos calendários sem a permissão READ_CALENDAR." }
-                    return@withContext ImmutableList.of()
+                    val googleCalendars = googleAuthRepository?.fetchGoogleCalendars().orEmpty()
+                    return@withContext ImmutableList.copyOf(googleCalendars)
                 }
 
                 val calendars = mutableListOf<DeviceCalendar>()
@@ -166,6 +170,17 @@ class CalendarRepositoryImpl
                         calendars.add(DeviceCalendar(id, displayName, accountName, color, isWritable))
                     }
                 }
+                val googleCalendars = googleAuthRepository?.fetchGoogleCalendars().orEmpty()
+                val existingKeys =
+                    calendars.mapTo(mutableSetOf()) {
+                        it.displayName.lowercase() to it.accountName.lowercase()
+                    }
+                googleCalendars.forEach { cal ->
+                    val key = cal.displayName.lowercase() to cal.accountName.lowercase()
+                    if (key !in existingKeys) {
+                        calendars.add(cal)
+                    }
+                }
                 return@withContext ImmutableList.copyOf(calendars)
             }
 
@@ -176,7 +191,8 @@ class CalendarRepositoryImpl
             withContext(Dispatchers.IO) {
                 if (!hasCalendarPermission()) {
                     logcat { "Tentativa de aceder ao calendário sem a permissão READ_CALENDAR." }
-                    return@withContext ImmutableList.of()
+                    val googleEvents = fetchGoogleEventsForMonth(yearMonth, allowedCalendarIds)
+                    return@withContext ImmutableList.copyOf(googleEvents.sortedBy { it.startTime })
                 }
                 val events = mutableListOf<Event>()
 
@@ -282,6 +298,18 @@ class CalendarRepositoryImpl
                                 eventType = eventType,
                             ),
                         )
+                    }
+                }
+
+                val googleEvents = fetchGoogleEventsForMonth(yearMonth, allowedCalendarIds)
+                val existingEventKeys =
+                    events.mapTo(mutableSetOf()) {
+                        it.title.lowercase() to it.startTime
+                    }
+                googleEvents.forEach { googleEvent ->
+                    val key = googleEvent.title.lowercase() to googleEvent.startTime
+                    if (key !in existingEventKeys) {
+                        events.add(googleEvent)
                     }
                 }
 
@@ -441,6 +469,19 @@ class CalendarRepositoryImpl
             rrule: String?,
         ): Long? =
             withContext(Dispatchers.IO) {
+                if (calendarId >= AndroidGoogleAuthRepositoryImpl.GOOGLE_CALENDAR_ID_OFFSET &&
+                    googleAuthRepository != null
+                ) {
+                    return@withContext googleAuthRepository.insertGoogleEvent(
+                        calendarId = calendarId,
+                        title = title,
+                        description = description,
+                        location = location,
+                        startTime = startTime,
+                        endTime = endTime,
+                        isAllDay = isAllDay,
+                    )
+                }
                 if (!hasWriteCalendarPermission()) {
                     logcat { "Tentativa de inserir evento sem a permissão WRITE_CALENDAR." }
                     return@withContext null
@@ -514,6 +555,22 @@ class CalendarRepositoryImpl
                     false
                 }
             }
+
+        private suspend fun fetchGoogleEventsForMonth(
+            yearMonthEpochDay: Long,
+            allowedCalendarIds: ImmutableList<Long>,
+        ): List<Event> {
+            val repo = googleAuthRepository ?: return emptyList()
+            val parsedYearMonth = YearMonth.from(LocalDate.ofEpochDay(yearMonthEpochDay))
+            val zone = ZoneId.systemDefault()
+            val startMillis = parsedYearMonth.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            val endMillis = parsedYearMonth.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            return repo.fetchGoogleEventsForMonth(
+                yearMonthStartMillis = startMillis,
+                yearMonthEndMillis = endMillis,
+                allowedCalendarIds = allowedCalendarIds,
+            )
+        }
 
         private fun asSyncAdapter(
             uri: Uri,

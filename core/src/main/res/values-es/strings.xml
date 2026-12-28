@@ -457,4 +457,10 @@
     <string name="cd_copy_message">Copiar mensaje</string>
     <string name="cd_attach_image">Adjuntar imagen</string>
     <string name="cd_remove_attachment">Quitar adjunto</string>
+    <string name="google_account_title">Cuenta de Google</string>
+    <string name="google_sign_in">Conectar cuenta de Google</string>
+    <string name="google_sign_out">Desconectar</string>
+    <string name="google_account_connected">Conectado</string>
+    <string name="google_sign_in_description">Sincroniza tus eventos de Google Calendar, enlaces de Google Meet y crea eventos directamente en Google Calendar.</string>
+    <string name="google_sign_in_failed">No se pudo iniciar sesión con Google.</string>
 </resources>

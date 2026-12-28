@@ -2,7 +2,7 @@ name: KMP Multiplatform CI (macOS, Windows, Linux, iOS)
 
 on:
   push:
-    branches: [ "master", "feat/**" ]
+    branches: [ "master" ]
   pull_request:
     branches: [ "master" ]
   workflow_dispatch:

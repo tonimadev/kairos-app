@@ -13,6 +13,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -103,12 +104,12 @@ fun NativeAdCard(
     // recomposition would re-register the same ad.
     key(nativeAd, style) {
         AndroidView(
-            modifier = modifier.fillMaxWidth(),
+            modifier = modifier.fillMaxWidth().wrapContentHeight(),
             factory = { context ->
                 NativeAdViews.create(context, style, adLabel).also { NativeAdViews.bind(it, nativeAd) }
             },
             onRelease = { view ->
-                (view as? NativeAdView)?.destroy()
+                (view as? NativeAdView)?.removeAllViews()
             },
         )
     }
@@ -123,7 +124,7 @@ internal data class NativeAdStyle(
 )
 
 /** Builds the [NativeAdView] tree in code so it follows the Compose theme instead of an XML theme. */
-private object NativeAdViews {
+internal object NativeAdViews {
     private const val CORNER_DP = 16
     private const val PADDING_DP = 16
     private const val ICON_DP = 40
@@ -136,6 +137,13 @@ private object NativeAdViews {
         adLabel: String,
     ): NativeAdView {
         val adView = NativeAdView(context)
+        adView.layoutParams =
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        adView.clipChildren = true
+        adView.clipToPadding = true
         adView.background =
             GradientDrawable().apply {
                 setColor(style.background)
@@ -220,8 +228,9 @@ private object NativeAdViews {
     ) {
         (adView.headlineView as TextView).text = nativeAd.headline
         adView.mediaView?.apply {
-            visibility = if (nativeAd.mediaContent != null) View.VISIBLE else View.GONE
-            nativeAd.mediaContent?.let { setMediaContent(it) }
+            if (applyMediaContentLayout(this, nativeAd.mediaContent, adView.context)) {
+                nativeAd.mediaContent?.let { setMediaContent(it) }
+            }
         }
         adView.bind(adView.bodyView as TextView, nativeAd.body)
         adView.bind(adView.advertiserView as TextView, nativeAd.advertiser)
@@ -232,6 +241,21 @@ private object NativeAdViews {
             visibility = if (drawable != null) View.VISIBLE else View.GONE
         }
         adView.setNativeAd(nativeAd)
+    }
+
+    internal fun applyMediaContentLayout(
+        mediaView: MediaView,
+        mediaContent: com.google.android.gms.ads.MediaContent?,
+        context: Context,
+    ): Boolean {
+        val hasMedia = mediaContent != null && (mediaContent.hasVideoContent() || mediaContent.mainImage != null)
+        mediaView.visibility = if (hasMedia) View.VISIBLE else View.GONE
+        mediaView.layoutParams =
+            (mediaView.layoutParams as? LinearLayout.LayoutParams)?.apply {
+                height = if (hasMedia) context.dp(MEDIA_HEIGHT_DP) else 0
+                bottomMargin = if (hasMedia) context.dp(GAP_DP) else 0
+            }
+        return hasMedia
     }
 
     private fun NativeAdView.bind(

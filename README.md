@@ -17,11 +17,11 @@ Kairós is a Kotlin Multiplatform application that transforms your calendar appo
 
 | Platform | UI & Engine | Calendar & Alarm Integration |
 |---|---|---|
-| **macOS** | Compose Multiplatform (`:desktopApp` + `:shared`) | Native **Apple Calendar (EventKit)** via JXA, ICS/WebCal feeds, macOS Menu Bar Tray, Always-On-Top Alarm Window, `.dmg` installer |
-| **Windows** | Compose Multiplatform (`:desktopApp` + `:shared`) | Local calendars + ICS/WebCal feeds, System Tray + Always-On-Top Alarm Window, `.msi` & `.exe` installers |
-| **Linux** | Compose Multiplatform (`:desktopApp` + `:shared`) | Local calendars + ICS/WebCal feeds, `notify-send` + System Tray, `.deb` & portable `.tar.gz` |
-| **iOS** | SwiftUI host (`iosApp/`) + Compose Multiplatform (`KairosShared`) | Native **EventKit (`EKEventStore`)**, `UNUserNotificationCenter`, ICS/WebCal feeds |
-| **Android** | Jetpack Compose (`:app`) | `CalendarContract`, AlarmManager, AppFunctions (API 36+), Glance Widgets, Firebase AI (Gemini Nano + Cloud) |
+| **macOS** | Compose Multiplatform (`:desktopApp` + `:shared`) | Native **Apple Calendar (EventKit)** via JXA, **Google Sign-In (OAuth 2.0 PKCE) & Google Calendar Sync**, ICS/WebCal feeds, macOS Menu Bar Tray, Always-On-Top Alarm Window, `.dmg` installer |
+| **Windows** | Compose Multiplatform (`:desktopApp` + `:shared`) | Local calendars, **Google Sign-In (OAuth 2.0 PKCE) & Google Calendar Sync**, ICS/WebCal feeds, System Tray + Always-On-Top Alarm Window, `.msi` & `.exe` installers |
+| **Linux** | Compose Multiplatform (`:desktopApp` + `:shared`) | Local calendars, **Google Sign-In (OAuth 2.0 PKCE) & Google Calendar Sync**, ICS/WebCal feeds, `notify-send` + System Tray, `.deb` & portable `.tar.gz` |
+| **iOS** | SwiftUI host (`iosApp/`) + Compose Multiplatform (`KairosShared`) | Native **EventKit (`EKEventStore`)**, **Google Sign-In (OAuth 2.0 PKCE) & Google Calendar Sync**, `UNUserNotificationCenter`, ICS/WebCal feeds |
+| **Android** | Jetpack Compose (`:app`) | `CalendarContract`, **Google Sign-In & Two-Way Google Calendar Sync**, AlarmManager, AppFunctions (API 36+), Glance Widgets, Firebase AI (Gemini Nano + Cloud) |
 | **Wear OS** | Wear Compose (`:wear`) | Watch Face Complications, Tiles, Standalone/Synced Event Alarms |
 
 ---
@@ -29,7 +29,8 @@ Kairós is a Kotlin Multiplatform application that transforms your calendar appo
 ## ✨ Key Features
 
 - **Unmissable Full-Screen Alarms**: Dedicated always-on-top alarm window on Desktop and full-screen wake alerts on Android & Wear OS.
-- **Smart Calendar Sync**: Native Apple Calendar (macOS/iOS EventKit), Android `CalendarContract`, and cross-platform ICS/WebCal subscriptions with `RRULE` expansion.
+- **Google Sign-In & Two-Way Google Calendar Sync**: Connect your Google account across **Android** (Google Identity Authorization API) and **macOS / Windows / Linux / iOS** (OAuth 2.0 PKCE) to sync Google Calendars & events, extract Google Meet / Zoom / Teams links, and create events directly in Google Calendar.
+- **Smart Calendar Sync**: Native Apple Calendar (macOS/iOS EventKit), Android `CalendarContract`, Google Calendar API v3, and cross-platform ICS/WebCal subscriptions with `RRULE` expansion.
 - **Smart Alarm Rules & Challenges**: Conditional rules (`SKIP_ALARM`, `OVERRIDE_OFFSET`, `VIBRATE_ONLY`, `FORCE_RING`, `REQUIRE_CHALLENGE`), cascading alerts, vacation pause, and anti-snooze math challenges.
 - **AI-Powered Daily Summaries & Chat**: On-device Gemini Nano + Firebase AI on Android, plus offline briefing & optional Gemini REST API chat on macOS, Windows, Linux, and iOS.
 - **Android-Compatible Backups**: Export and restore settings, alarm rules, ICS subscriptions, and checklists via `KairosBackupCodec` JSON across platforms.
@@ -97,7 +98,7 @@ kairos-app/
 ├── iosApp/                     → Xcode SwiftUI host app embedding KairosShared.framework
 ├── app/                        → Android composition root: MainActivity, AppNavigator impl, Widgets, Receivers
 ├── core/                       → Android foundation: analytics, permissions, alarm scheduling/sound, wear sync
-├── core/data/                  → Android shared domain/data layer (Room, CalendarContract, Retrofit, WorkManager)
+├── core/data/                  → Android shared domain/data layer (Room, CalendarContract, Google Auth/Calendar API, Retrofit, WorkManager)
 ├── core/model/                 → KMP pure Kotlin domain models (Event, AlarmRule, KairosBackupCodec, …)
 ├── core/navigation/            → KMP `AppNavigator` / `FeatureNavKey` / `BaseIntent` contracts
 ├── core/ui/                    → KMP shared design system (KairosTheme, Dimensions, Typography)
@@ -159,6 +160,7 @@ cd kairos-app
 ```
 
 - **Desktop (macOS / Windows / Linux)**:
+  Optional: configure `GOOGLE_DESKTOP_CLIENT_ID` and `GOOGLE_DESKTOP_CLIENT_SECRET` in `local.properties` or environment variables to enable Desktop Google Sign-In.
   ```bash
   ./gradlew :desktopApp:run
   ```
@@ -187,4 +189,7 @@ cd kairos-app
 Contributions are welcome! Make sure to run `./gradlew spotlessApply sortDependencies` before opening a Pull Request.
 
 ---
+- **Website**: [https://ipirangatech.com](https://ipirangatech.com)
+- **Privacy Policy**: [https://ipirangatech.com/kairos-policy/](https://ipirangatech.com/kairos-policy/)
+
 Developed by **tonimadev**

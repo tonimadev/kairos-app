@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.TipsAndUpdates
 import androidx.compose.material3.AlertDialog
@@ -62,6 +62,8 @@ fun EventList(
     offlineBriefingState: OfflineBriefingUiState? = null,
     onGenerateOfflineBriefing: () -> Unit = {},
     onSpeakOfflineBriefing: () -> Unit = {},
+    adCountOverride: Int? = null,
+    nativeAdSlot: (@Composable (Int) -> Unit)? = null,
 ) {
     val today = LocalDate.now().toEpochDay()
 
@@ -92,9 +94,10 @@ fun EventList(
         rememberNativeAds(
             adUnitId = BuildConfig.ADMOB_NATIVE_AD_UNIT_EVENT_LIST,
             count = MAX_NATIVE_ADS,
-            enabled = !isProUser,
+            enabled = !isProUser && adCountOverride == null,
         )
-    val feed = remember(allEvents, nativeAds.size) { buildEventFeed(allEvents, nativeAds.size) }
+    val effectiveAdCount = adCountOverride ?: nativeAds.size
+    val feed = remember(allEvents, effectiveAdCount) { buildEventFeed(allEvents, effectiveAdCount) }
     val adLabel = stringResource(R.string.ad_label)
 
     PullToRefreshBox(
@@ -179,21 +182,27 @@ fun EventList(
                     }
                 }
             } else {
-                items(
+                itemsIndexed(
                     feed,
-                    key = { item ->
+                    key = { index, item ->
                         when (item) {
-                            is EventFeedItem.Event -> item.event.uniqueIntentId
+                            is EventFeedItem.Event -> "event_${index}_${item.event.id}_${item.event.startTime}"
                             is EventFeedItem.NativeAd -> "native_ad_${item.index}"
                         }
                     },
-                    span = { item ->
+                    contentType = { _, item ->
+                        when (item) {
+                            is EventFeedItem.Event -> "event"
+                            is EventFeedItem.NativeAd -> "native_ad"
+                        }
+                    },
+                    span = { _, item ->
                         when (item) {
                             is EventFeedItem.Event -> GridItemSpan(1)
                             is EventFeedItem.NativeAd -> GridItemSpan(maxLineSpan)
                         }
                     },
-                ) { item ->
+                ) { _, item ->
                     when (item) {
                         is EventFeedItem.Event -> {
                             val event = item.event
@@ -216,42 +225,32 @@ fun EventList(
                                     },
                             )
                         }
-                        is EventFeedItem.NativeAd -> NativeAdCard(nativeAds[item.index], adLabel)
+                        is EventFeedItem.NativeAd -> {
+                            EventFeedNativeAdItem(
+                                index = item.index,
+                                nativeAds = nativeAds,
+                                adLabel = adLabel,
+                                nativeAdSlot = nativeAdSlot,
+                            )
+                        }
                     }
                 }
             }
 
             // The day's events come first; everything collapsible or promotional sits below them.
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Column {
-                    if (!uiState.isAiUser && offersRewardedBriefing) {
-                        RewardedBriefingCard(
-                            briefing = aiUiState.dailyBriefing,
-                            isGenerating = aiUiState.isGeneratingBriefing,
-                            adStatus = rewardedBriefingAd.status,
-                            onWatchAdClick = { rewardedBriefingAd.show(onReward = aiActions.onGenerateBriefing) },
-                            modifier = Modifier.padding(bottom = Dimensions.PaddingSmall),
-                        )
-                    } else if (uiState.isAiUser && showBriefingCard) {
-                        // Always shown (not just after a briefing is generated) so the AI
-                        // entry point is discoverable without depending on the bottom bar.
-                        DailyBriefingCard(
-                            briefing = aiUiState.dailyBriefing,
-                            isGenerating = aiUiState.isGeneratingBriefing,
-                            onGenerateClick = aiActions.onGenerateBriefing,
-                            onInteractClick = aiActions.onOpenChat,
-                            modifier = Modifier.padding(bottom = Dimensions.PaddingSmall),
-                        )
-                    }
-                    if (showBriefingCard && offlineBriefingState != null) {
-                        OfflineBriefingCard(
-                            state = offlineBriefingState,
-                            onGenerateClick = onGenerateOfflineBriefing,
-                            onSpeakToggle = onSpeakOfflineBriefing,
-                            modifier = Modifier.padding(bottom = Dimensions.PaddingSmall),
-                        )
-                    }
-                }
+                EventListBriefingFooter(
+                    showBriefingCard = showBriefingCard,
+                    offersRewardedBriefing = offersRewardedBriefing,
+                    isAiUser = uiState.isAiUser,
+                    aiUiState = aiUiState,
+                    adStatus = rewardedBriefingAd.status,
+                    onWatchAdClick = { rewardedBriefingAd.show(onReward = aiActions.onGenerateBriefing) },
+                    aiActions = aiActions,
+                    offlineBriefingState = offlineBriefingState,
+                    onGenerateOfflineBriefing = onGenerateOfflineBriefing,
+                    onSpeakOfflineBriefing = onSpeakOfflineBriefing,
+                )
             }
 
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -277,6 +276,66 @@ fun EventList(
                     }) { Text(stringResource(R.string.only_this_option)) }
                 },
             )
+        }
+    }
+}
+
+@Composable
+private fun EventListBriefingFooter(
+    showBriefingCard: Boolean,
+    offersRewardedBriefing: Boolean,
+    isAiUser: Boolean,
+    aiUiState: AiUiState,
+    adStatus: digital.tonima.kairos.core.ads.components.RewardedAdStatus,
+    onWatchAdClick: () -> Unit,
+    aiActions: AiActions,
+    offlineBriefingState: OfflineBriefingUiState?,
+    onGenerateOfflineBriefing: () -> Unit,
+    onSpeakOfflineBriefing: () -> Unit,
+) {
+    Column {
+        if (!isAiUser && offersRewardedBriefing) {
+            RewardedBriefingCard(
+                briefing = aiUiState.dailyBriefing,
+                isGenerating = aiUiState.isGeneratingBriefing,
+                adStatus = adStatus,
+                onWatchAdClick = onWatchAdClick,
+                modifier = Modifier.padding(bottom = Dimensions.PaddingSmall),
+            )
+        } else if (isAiUser && showBriefingCard) {
+            // Always shown (not just after a briefing is generated) so the AI
+            // entry point is discoverable without depending on the bottom bar.
+            DailyBriefingCard(
+                briefing = aiUiState.dailyBriefing,
+                isGenerating = aiUiState.isGeneratingBriefing,
+                onGenerateClick = aiActions.onGenerateBriefing,
+                onInteractClick = aiActions.onOpenChat,
+                modifier = Modifier.padding(bottom = Dimensions.PaddingSmall),
+            )
+        }
+        if (showBriefingCard && offlineBriefingState != null) {
+            OfflineBriefingCard(
+                state = offlineBriefingState,
+                onGenerateClick = onGenerateOfflineBriefing,
+                onSpeakToggle = onSpeakOfflineBriefing,
+                modifier = Modifier.padding(bottom = Dimensions.PaddingSmall),
+            )
+        }
+    }
+}
+
+@Composable
+private fun EventFeedNativeAdItem(
+    index: Int,
+    nativeAds: List<com.google.android.gms.ads.nativead.NativeAd>,
+    adLabel: String,
+    nativeAdSlot: (@Composable (Int) -> Unit)?,
+) {
+    if (nativeAdSlot != null) {
+        nativeAdSlot(index)
+    } else {
+        nativeAds.getOrNull(index)?.let { ad ->
+            NativeAdCard(ad, adLabel)
         }
     }
 }

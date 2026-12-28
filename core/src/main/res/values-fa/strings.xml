@@ -446,4 +446,10 @@
     <string name="cd_copy_message">کپی پیام</string>
     <string name="cd_attach_image">پیوست تصویر</string>
     <string name="cd_remove_attachment">حذف پیوست</string>
+    <string name="google_account_title">حساب Google</string>
+    <string name="google_sign_in">اتصال حساب Google</string>
+    <string name="google_sign_out">قطع اتصال</string>
+    <string name="google_account_connected">متصل</string>
+    <string name="google_sign_in_description">رویدادهای تقویم Google و پیوندهای Google Meet خود را همگام‌سازی کنید و رویدادها را مستقیماً در تقویم Google بسازید.</string>
+    <string name="google_sign_in_failed">ورود با Google انجام نشد.</string>
 </resources>

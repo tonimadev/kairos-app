@@ -446,4 +446,10 @@
     <string name="cd_copy_message">پیغام کاپی کریں</string>
     <string name="cd_attach_image">تصویر منسلک کریں</string>
     <string name="cd_remove_attachment">منسلکہ ہٹائیں</string>
+    <string name="google_account_title">Google اکاؤنٹ</string>
+    <string name="google_sign_in">Google اکاؤنٹ منسلک کریں</string>
+    <string name="google_sign_out">منقطع کریں</string>
+    <string name="google_account_connected">منسلک</string>
+    <string name="google_sign_in_description">اپنے Google Calendar ایونٹس اور Google Meet لنکس سنک کریں اور براہ راست Google Calendar میں ایونٹس بنائیں۔</string>
+    <string name="google_sign_in_failed">Google کے ساتھ سائن ان نہیں ہو سکا۔</string>
 </resources>

@@ -72,8 +72,10 @@ import digital.tonima.kairos.core.model.AlarmOffset
 import digital.tonima.kairos.core.model.DeviceCalendar
 import digital.tonima.kairos.core.ui.theme.Dimensions
 import digital.tonima.kairos.ui.components.AdvancedAlarmSettingsSections
+import digital.tonima.kairos.ui.components.GoogleAccountCard
 import digital.tonima.kairos.ui.components.Phase4SettingsSection
 import digital.tonima.kairos.ui.components.SettingsActions
+import digital.tonima.kairos.ui.viewmodel.GoogleAccountUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalTime
@@ -85,6 +87,9 @@ fun SettingsScreen(
     uiState: EventScreenUiState,
     settingsUiState: SettingsUiState,
     settingsActions: SettingsActions,
+    googleAccountUiState: GoogleAccountUiState = GoogleAccountUiState(),
+    onGoogleSignInClick: () -> Unit = {},
+    onGoogleSignOutClick: () -> Unit = {},
 ) {
     BackHandler {
         settingsActions.onCloseSettings()
@@ -204,6 +209,14 @@ fun SettingsScreen(
                     onExpandedChange = { offsetExpanded = it },
                     currentOffset = currentOffset,
                     onOffsetChange = settingsActions.onAlarmOffsetChanged,
+                )
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = Dimensions.PaddingTiny))
+
+                GoogleAccountCard(
+                    uiState = googleAccountUiState,
+                    onSignInClick = onGoogleSignInClick,
+                    onSignOutClick = onGoogleSignOutClick,
                 )
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = Dimensions.PaddingTiny))

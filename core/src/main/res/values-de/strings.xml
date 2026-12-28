@@ -455,4 +455,10 @@
     <string name="cd_copy_message">Nachricht kopieren</string>
     <string name="cd_attach_image">Bild anhängen</string>
     <string name="cd_remove_attachment">Anhang entfernen</string>
+    <string name="google_account_title">Google-Konto</string>
+    <string name="google_sign_in">Google-Konto verbinden</string>
+    <string name="google_sign_out">Trennen</string>
+    <string name="google_account_connected">Verbunden</string>
+    <string name="google_sign_in_description">Synchronisieren Sie Ihre Google Kalender-Termine und Google Meet-Links und erstellen Sie Termine direkt in Google Kalender.</string>
+    <string name="google_sign_in_failed">Anmeldung mit Google fehlgeschlagen.</string>
 </resources>

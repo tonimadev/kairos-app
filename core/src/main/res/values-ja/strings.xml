@@ -449,4 +449,10 @@
     <string name="cd_copy_message">メッセージをコピー</string>
     <string name="cd_attach_image">画像を添付</string>
     <string name="cd_remove_attachment">添付を削除</string>
+    <string name="google_account_title">Google アカウント</string>
+    <string name="google_sign_in">Google アカウントを接続</string>
+    <string name="google_sign_out">接続解除</string>
+    <string name="google_account_connected">接続済み</string>
+    <string name="google_sign_in_description">Google カレンダーの予定や Google Meet リンクを同期し、Google カレンダーに直接予定を作成します。</string>
+    <string name="google_sign_in_failed">Google でログインできませんでした。</string>
 </resources>
