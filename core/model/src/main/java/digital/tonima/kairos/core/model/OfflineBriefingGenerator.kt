@@ -52,19 +52,62 @@ object OfflineBriefingGenerator {
         }
 
         val parts = mutableListOf<String>()
-        parts.add(String.format(strings.summaryFormat, timed.size, totalMinutes))
+        parts.add(formatTemplate(strings.summaryFormat, listOf(timed.size, totalMinutes)))
         timed.firstOrNull()?.let { first ->
-            parts.add(String.format(strings.firstEventFormat, first.title, formatTime(first.startTime)))
+            parts.add(formatTemplate(strings.firstEventFormat, listOf(first.title, formatTime(first.startTime))))
         }
         if (allDayCount > 0) {
-            parts.add(String.format(strings.allDayFormat, allDayCount))
+            parts.add(formatTemplate(strings.allDayFormat, listOf(allDayCount)))
         }
         if (conflicts > 0) {
-            parts.add(String.format(strings.conflictsFormat, conflicts))
+            parts.add(formatTemplate(strings.conflictsFormat, listOf(conflicts)))
         }
         if (backToBack > 0) {
-            parts.add(String.format(strings.backToBackFormat, backToBack))
+            parts.add(formatTemplate(strings.backToBackFormat, listOf(backToBack)))
         }
         return parts.joinToString(" ")
     }
+
+    private fun formatTemplate(
+        template: String,
+        args: List<Any>,
+    ): String {
+        val out = StringBuilder(template.length)
+        var i = 0
+        var sequentialIndex = 0
+        while (i < template.length) {
+            val ch = template[i]
+            if (ch == '%' && i + 1 < template.length) {
+                val next = template[i + 1]
+                if (next == '%') {
+                    out.append('%')
+                    i += 2
+                    continue
+                }
+                val match = PLACEHOLDER_REGEX.matchAt(template, i)
+                if (match != null) {
+                    val posRaw = match.groupValues[1]
+                    val argIndex =
+                        if (posRaw.isNotEmpty()) {
+                            (posRaw.toIntOrNull() ?: 1) - 1
+                        } else {
+                            sequentialIndex++
+                        }
+                    val value = args.getOrNull(argIndex)
+                    if (value != null) {
+                        out.append(value.toString())
+                    } else {
+                        out.append(match.value)
+                    }
+                    i += match.value.length
+                    continue
+                }
+            }
+            out.append(ch)
+            i++
+        }
+        return out.toString()
+    }
+
+    private val PLACEHOLDER_REGEX = Regex("%(?:(\\d+)\\$)?[ds]")
 }

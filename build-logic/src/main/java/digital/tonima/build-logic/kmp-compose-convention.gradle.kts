@@ -23,6 +23,7 @@ kotlin {
         minSdk = rootProject.extra["MIN_SDK_VERSION"].toString().toInt()
         androidResources { enable = true }
     }
+    jvm()
     iosArm64()
     iosSimulatorArm64()
 

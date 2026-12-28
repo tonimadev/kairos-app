@@ -39,4 +39,26 @@ class OfflineBriefingGeneratorTest {
         assertTrue(text.contains("1 conflicts."))
         assertTrue(text.contains("1 back-to-back."))
     }
+
+    @Test
+    fun `supports Android positional format specifiers`() {
+        val positionalStrings =
+            OfflineBriefingStrings(
+                noEvents = "Free day!",
+                summaryFormat = "Today %1\$d timed (%2\$d min).",
+                firstEventFormat = "First %1\$s at %2\$s.",
+                conflictsFormat = "%1\$d conflicts.",
+                backToBackFormat = "%1\$d b2b.",
+                allDayFormat = "%1\$d all-day.",
+            )
+        val base = 1_000_000_000L
+        val events =
+            listOf(
+                Event(id = 1L, title = "Sync", startTime = base, endTime = base + 45 * 60_000L),
+            )
+
+        val text = OfflineBriefingGenerator.build(events, positionalStrings) { "10:00" }
+
+        assertEquals("Today 1 timed (45 min). First Sync at 10:00.", text)
+    }
 }
