@@ -54,6 +54,8 @@ class AndroidGoogleAuthRepositoryImpl internal constructor(
     private val numericToGoogleCalendarId = ConcurrentHashMap<Long, String>()
     private val numericToCalendarColor = ConcurrentHashMap<Long, Int>()
 
+    override fun getCurrentAccessToken(): String? = prefs.getString(KEY_ACCESS_TOKEN, null)
+
     private fun loadSavedAccount(): AndroidGoogleAccount {
         val token = prefs.getString(KEY_ACCESS_TOKEN, null)
         val email = prefs.getString(KEY_EMAIL, null)
@@ -83,7 +85,13 @@ class AndroidGoogleAuthRepositoryImpl internal constructor(
                     if (!response.isSuccessful) {
                         val msg = "Google userinfo failed with HTTP ${response.code}"
                         logcat(LogPriority.WARN) { msg }
-                        return@withContext Result.failure(IOException(msg))
+                        val err =
+                            if (response.code == HTTP_UNAUTHORIZED) {
+                                GoogleAuthUnauthorizedException(msg)
+                            } else {
+                                IOException(msg)
+                            }
+                        return@withContext Result.failure(err)
                     }
                     val userInfo = JSONObject(body)
                     val email = userInfo.optString("email").takeIf { it.isNotBlank() }
@@ -128,6 +136,9 @@ class AndroidGoogleAuthRepositoryImpl internal constructor(
                     okHttpClient.newCall(request).execute().use { response ->
                         if (!response.isSuccessful) {
                             logcat(LogPriority.WARN) { "Google calendarList failed: HTTP ${response.code}" }
+                            if (response.code == HTTP_UNAUTHORIZED) {
+                                clearLocalSession()
+                            }
                             emptyList()
                         } else {
                             val body = response.body?.string().orEmpty()
@@ -189,6 +200,9 @@ class AndroidGoogleAuthRepositoryImpl internal constructor(
             okHttpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     logcat(LogPriority.WARN) { "Google events fetch failed: HTTP ${response.code}" }
+                    if (response.code == HTTP_UNAUTHORIZED) {
+                        clearLocalSession()
+                    }
                     emptyList()
                 } else {
                     val body = response.body?.string().orEmpty()
@@ -374,11 +388,15 @@ class AndroidGoogleAuthRepositoryImpl internal constructor(
                     logcat(LogPriority.DEBUG) { "Google token revoke failed (ignored): ${e.message}" }
                 }
             }
-            prefs.edit().clear().apply()
-            numericToGoogleCalendarId.clear()
-            numericToCalendarColor.clear()
-            _account.value = AndroidGoogleAccount()
+            clearLocalSession()
         }
+    }
+
+    private fun clearLocalSession() {
+        prefs.edit().clear().apply()
+        numericToGoogleCalendarId.clear()
+        numericToCalendarColor.clear()
+        _account.value = AndroidGoogleAccount()
     }
 
     private fun validAccessToken(): String? {
@@ -440,6 +458,7 @@ class AndroidGoogleAuthRepositoryImpl internal constructor(
         private const val GOOGLE_APIS_BASE_URL = "https://www.googleapis.com"
         private const val GOOGLE_CALENDAR_BASE_URL = "https://www.googleapis.com/calendar/v3"
         private const val MILLIS_PER_SECOND = 1_000L
+        private const val HTTP_UNAUTHORIZED = 401
         private const val DEFAULT_COLOR = 0xFF4285F4.toInt()
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 

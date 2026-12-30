@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import digital.tonima.core.data.repository.AndroidGoogleAccount
+import digital.tonima.core.data.repository.GoogleAuthUnauthorizedException
 import digital.tonima.core.data.usecases.CompleteGoogleSignInUseCase
+import digital.tonima.core.data.usecases.GetGoogleAccessTokenUseCase
 import digital.tonima.core.data.usecases.ObserveGoogleAccountUseCase
 import digital.tonima.core.data.usecases.SignOutGoogleAccountUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,10 +17,16 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+data class PendingPlayServicesTokenClear(
+    val token: String,
+    val retrySignIn: Boolean,
+)
+
 data class GoogleAccountUiState(
     val account: AndroidGoogleAccount = AndroidGoogleAccount(),
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
+    val pendingTokenClear: PendingPlayServicesTokenClear? = null,
 )
 
 sealed interface GoogleAccountIntent {
@@ -29,11 +37,14 @@ sealed interface GoogleAccountIntent {
     data class CompleteSignIn(
         val accessToken: String,
         val expiresInSeconds: Long = 3600L,
+        val isRetry: Boolean = false,
     ) : GoogleAccountIntent
 
     data class ReportError(val message: String) : GoogleAccountIntent
 
     data object SignOut : GoogleAccountIntent
+
+    data object TokenClearHandled : GoogleAccountIntent
 
     data object ClearError : GoogleAccountIntent
 }
@@ -45,20 +56,24 @@ class GoogleAccountViewModel
         observeGoogleAccountUseCase: ObserveGoogleAccountUseCase,
         private val completeGoogleSignInUseCase: CompleteGoogleSignInUseCase,
         private val signOutGoogleAccountUseCase: SignOutGoogleAccountUseCase,
+        private val getGoogleAccessTokenUseCase: GetGoogleAccessTokenUseCase,
     ) : ViewModel() {
         private val isLoading = MutableStateFlow(false)
         private val errorMessage = MutableStateFlow<String?>(null)
+        private val pendingTokenClear = MutableStateFlow<PendingPlayServicesTokenClear?>(null)
 
         val uiState: StateFlow<GoogleAccountUiState> =
             combine(
                 observeGoogleAccountUseCase(),
                 isLoading,
                 errorMessage,
-            ) { account, loading, error ->
+                pendingTokenClear,
+            ) { account, loading, error, tokenClear ->
                 GoogleAccountUiState(
                     account = account,
                     isLoading = loading,
                     errorMessage = error,
+                    pendingTokenClear = tokenClear,
                 )
             }.stateIn(
                 scope = viewModelScope,
@@ -82,9 +97,19 @@ class GoogleAccountViewModel
                         isLoading.value = true
                         errorMessage.value = null
                         val result = completeGoogleSignInUseCase(intent.accessToken, intent.expiresInSeconds)
-                        isLoading.value = false
-                        result.onFailure { err ->
-                            errorMessage.value = err.message
+                        result.onSuccess {
+                            isLoading.value = false
+                        }.onFailure { err ->
+                            if (err is GoogleAuthUnauthorizedException && !intent.isRetry) {
+                                pendingTokenClear.value =
+                                    PendingPlayServicesTokenClear(
+                                        token = intent.accessToken,
+                                        retrySignIn = true,
+                                    )
+                            } else {
+                                isLoading.value = false
+                                errorMessage.value = err.message
+                            }
                         }
                     }
                 }
@@ -97,10 +122,22 @@ class GoogleAccountViewModel
                 GoogleAccountIntent.SignOut -> {
                     viewModelScope.launch {
                         isLoading.value = true
+                        val previousToken = getGoogleAccessTokenUseCase()
                         signOutGoogleAccountUseCase()
                         isLoading.value = false
                         errorMessage.value = null
+                        if (!previousToken.isNullOrBlank()) {
+                            pendingTokenClear.value =
+                                PendingPlayServicesTokenClear(
+                                    token = previousToken,
+                                    retrySignIn = false,
+                                )
+                        }
                     }
+                }
+
+                GoogleAccountIntent.TokenClearHandled -> {
+                    pendingTokenClear.value = null
                 }
 
                 GoogleAccountIntent.ClearError -> {
