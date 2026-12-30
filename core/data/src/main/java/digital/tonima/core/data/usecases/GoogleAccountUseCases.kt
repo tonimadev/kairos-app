@@ -37,3 +37,12 @@ class SignOutGoogleAccountUseCase
             repository.signOut()
         }
     }
+
+@Singleton
+class GetGoogleAccessTokenUseCase
+    @Inject
+    constructor(
+        private val repository: AndroidGoogleAuthRepository,
+    ) {
+        operator fun invoke(): String? = repository.getCurrentAccessToken()
+    }

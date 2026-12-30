@@ -23,12 +23,18 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.google.android.gms.auth.GoogleAuthException
+import com.google.android.gms.auth.GoogleAuthUtil
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.ApiException
@@ -37,8 +43,11 @@ import com.google.android.gms.common.api.Scope
 import digital.tonima.kairos.core.R
 import digital.tonima.kairos.core.ui.theme.Dimensions
 import digital.tonima.kairos.ui.viewmodel.GoogleAccountUiState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import logcat.logcat
+import java.io.IOException
 
 private val GOOGLE_CALENDAR_SCOPES =
     listOf(
@@ -49,16 +58,17 @@ private val GOOGLE_CALENDAR_SCOPES =
 
 @Composable
 fun rememberGoogleSignInLauncher(
-    onTokenReceived: (String) -> Unit,
+    onTokenReceived: (String, Boolean) -> Unit,
     onFailure: (String) -> Unit,
     onStart: () -> Unit = {},
     onCancelled: () -> Unit = {},
-): () -> Unit {
+): (Boolean) -> Unit {
     val context = LocalContext.current
     val activity = context.findActivity()
     val authClient =
         activity?.let { Identity.getAuthorizationClient(it) } ?: Identity.getAuthorizationClient(context)
     val failedLabel = stringResource(R.string.google_sign_in_failed)
+    var currentIsRetry by remember { mutableStateOf(false) }
 
     val launcher =
         rememberLauncherForActivityResult(
@@ -70,7 +80,7 @@ fun rememberGoogleSignInLauncher(
                     val authResult = authClient.getAuthorizationResultFromIntent(data)
                     val token = authResult.accessToken
                     if (result.resultCode == Activity.RESULT_OK && !token.isNullOrBlank()) {
-                        onTokenReceived(token)
+                        onTokenReceived(token, currentIsRetry)
                     } else if (result.resultCode == Activity.RESULT_CANCELED) {
                         logcat("GoogleSignIn", LogPriority.INFO) { "Google sign-in cancelled by user." }
                         onCancelled()
@@ -102,7 +112,8 @@ fun rememberGoogleSignInLauncher(
             }
         }
 
-    return {
+    return { isRetry ->
+        currentIsRetry = isRetry
         onStart()
         val request =
             AuthorizationRequest.Builder()
@@ -126,7 +137,7 @@ fun rememberGoogleSignInLauncher(
                         }
                     }
 
-                    !token.isNullOrBlank() -> onTokenReceived(token)
+                    !token.isNullOrBlank() -> onTokenReceived(token, currentIsRetry)
                     else -> {
                         logcat("GoogleSignIn", LogPriority.WARN) {
                             "Google authorize returned neither pendingIntent nor accessToken."
@@ -152,6 +163,25 @@ fun rememberGoogleSignInLauncher(
                     }
                 onFailure(message)
             }
+    }
+}
+
+suspend fun clearPlayServicesToken(
+    context: Context,
+    accessToken: String,
+) {
+    withContext(Dispatchers.IO) {
+        try {
+            GoogleAuthUtil.clearToken(context, accessToken)
+        } catch (e: GoogleAuthException) {
+            logcat("GoogleSignIn", LogPriority.WARN) {
+                "Failed to clear Play Services Google token: ${e.message}"
+            }
+        } catch (e: IOException) {
+            logcat("GoogleSignIn", LogPriority.WARN) {
+                "IO error clearing Play Services Google token: ${e.message}"
+            }
+        }
     }
 }
 

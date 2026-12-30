@@ -3,6 +3,9 @@ package digital.tonima.core.data.repository
 import digital.tonima.kairos.core.model.DeviceCalendar
 import digital.tonima.kairos.core.model.Event
 import kotlinx.coroutines.flow.StateFlow
+import java.io.IOException
+
+class GoogleAuthUnauthorizedException(message: String) : IOException(message)
 
 data class AndroidGoogleAccount(
     val email: String? = null,
@@ -12,6 +15,8 @@ data class AndroidGoogleAccount(
 
 interface AndroidGoogleAuthRepository {
     val account: StateFlow<AndroidGoogleAccount>
+
+    fun getCurrentAccessToken(): String?
 
     suspend fun completeSignIn(
         accessToken: String,

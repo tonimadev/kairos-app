@@ -676,7 +676,7 @@ private fun SettingsNavEntry(
         rememberGoogleSignInHandler(
             googleAccountViewModel = googleAccountViewModel,
             eventViewModel = eventViewModel,
-            isSignedIn = googleAccountUiState.account.isSignedIn,
+            googleAccountUiState = googleAccountUiState,
         )
     SettingsScreen(
         uiState = uiState,
@@ -694,12 +694,16 @@ private fun SettingsNavEntry(
 private fun rememberGoogleSignInHandler(
     googleAccountViewModel: GoogleAccountViewModel,
     eventViewModel: EventViewModel,
-    isSignedIn: Boolean,
+    googleAccountUiState: digital.tonima.kairos.ui.viewmodel.GoogleAccountUiState,
 ): () -> Unit {
+    val context = LocalContext.current
+    val isSignedIn = googleAccountUiState.account.isSignedIn
     val launchGoogleSignIn =
         rememberGoogleSignInLauncher(
-            onTokenReceived = { token ->
-                googleAccountViewModel.handleIntent(GoogleAccountIntent.CompleteSignIn(token))
+            onTokenReceived = { token, isRetry ->
+                googleAccountViewModel.handleIntent(
+                    GoogleAccountIntent.CompleteSignIn(token, isRetry = isRetry),
+                )
             },
             onFailure = { msg ->
                 googleAccountViewModel.handleIntent(GoogleAccountIntent.ReportError(msg))
@@ -711,6 +715,14 @@ private fun rememberGoogleSignInHandler(
                 googleAccountViewModel.handleIntent(GoogleAccountIntent.CancelSignIn)
             },
         )
+    androidx.compose.runtime.LaunchedEffect(googleAccountUiState.pendingTokenClear) {
+        val pending = googleAccountUiState.pendingTokenClear ?: return@LaunchedEffect
+        digital.tonima.kairos.ui.components.clearPlayServicesToken(context, pending.token)
+        googleAccountViewModel.handleIntent(GoogleAccountIntent.TokenClearHandled)
+        if (pending.retrySignIn) {
+            launchGoogleSignIn(true)
+        }
+    }
     var previousGoogleSignedIn by androidx.compose.runtime.remember {
         androidx.compose.runtime.mutableStateOf(isSignedIn)
     }
@@ -721,7 +733,7 @@ private fun rememberGoogleSignInHandler(
             eventViewModel.handleIntent(RefreshEvents)
         }
     }
-    return launchGoogleSignIn
+    return { launchGoogleSignIn(false) }
 }
 
 @Preview(name = "Phone", device = Devices.PHONE, showBackground = true)

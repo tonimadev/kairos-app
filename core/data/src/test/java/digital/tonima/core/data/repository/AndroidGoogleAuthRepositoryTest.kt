@@ -90,6 +90,53 @@ class AndroidGoogleAuthRepositoryTest {
             assertFalse(repo.account.value.isSignedIn)
         }
 
+    @Test
+    fun `completeSignIn returns GoogleAuthUnauthorizedException on HTTP 401`() =
+        runTest {
+            val client = fakeOkHttpClient { _, _ -> 401 to """{"error":"invalid_token"}""" }
+            val repo =
+                AndroidGoogleAuthRepositoryImpl(
+                    context = context,
+                    okHttpClient = client,
+                    baseApiUrl = "https://mock.local",
+                    baseCalendarUrl = "https://mock.local/calendar/v3",
+                )
+
+            val result = repo.completeSignIn("revoked-token")
+            assertTrue(result.isFailure)
+            assertTrue(result.exceptionOrNull() is GoogleAuthUnauthorizedException)
+        }
+
+    @Test
+    fun `fetchGoogleCalendars clears local session on HTTP 401`() =
+        runTest {
+            val client =
+                fakeOkHttpClient { _, url ->
+                    when {
+                        url.endsWith("/oauth2/v3/userinfo") ->
+                            200 to """{"email":"ana@example.com","name":"Ana Silva"}"""
+                        url.endsWith("/users/me/calendarList") ->
+                            401 to """{"error":"invalid_token"}"""
+                        else -> 404 to "{}"
+                    }
+                }
+            val repo =
+                AndroidGoogleAuthRepositoryImpl(
+                    context = context,
+                    okHttpClient = client,
+                    baseApiUrl = "https://mock.local",
+                    baseCalendarUrl = "https://mock.local/calendar/v3",
+                )
+
+            assertTrue(repo.completeSignIn("token-123").isSuccess)
+            assertTrue(repo.account.value.isSignedIn)
+
+            val calendars = repo.fetchGoogleCalendars()
+            assertTrue(calendars.isEmpty())
+            assertFalse(repo.account.value.isSignedIn)
+            assertEquals(null, repo.getCurrentAccessToken())
+        }
+
     private fun fakeOkHttpClient(handler: (String, String) -> Pair<Int, String>): OkHttpClient =
         OkHttpClient.Builder()
             .addInterceptor { chain ->
