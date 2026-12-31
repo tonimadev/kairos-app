@@ -285,7 +285,7 @@ class CalendarCardsTest {
     private fun grantLocation() =
         shadowOf(
             app,
-        ).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
+        ).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
 
     private fun string(resId: Int) = app.getString(resId)
 }

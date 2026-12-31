@@ -79,7 +79,8 @@ class PermissionManagerImplTest {
     }
 
     @Test
-    fun `either precise or approximate location is enough`() {
+    fun `approximate location permission is requested and sufficient`() {
+        assertEquals(listOf(Manifest.permission.ACCESS_COARSE_LOCATION), manager.locationPermissions)
         assertFalse(manager.hasLocationPermission())
 
         grant(Manifest.permission.ACCESS_COARSE_LOCATION)

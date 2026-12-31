@@ -43,7 +43,6 @@ class PermissionManagerImpl
             }
         override val locationPermissions: List<String> =
             listOf(
-                Manifest.permission.ACCESS_FINE_LOCATION,
                 Manifest.permission.ACCESS_COARSE_LOCATION,
             )
         override val backgroundLocationPermission: String? = null
@@ -73,12 +72,8 @@ class PermissionManagerImpl
         override fun hasLocationPermission(): Boolean {
             return ContextCompat.checkSelfPermission(
                 context,
-                Manifest.permission.ACCESS_FINE_LOCATION,
-            ) == PackageManager.PERMISSION_GRANTED ||
-                ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.ACCESS_COARSE_LOCATION,
-                ) == PackageManager.PERMISSION_GRANTED
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+            ) == PackageManager.PERMISSION_GRANTED
         }
 
         override fun hasBackgroundLocationPermission(): Boolean = true

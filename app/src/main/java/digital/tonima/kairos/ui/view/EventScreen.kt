@@ -4,7 +4,6 @@ package digital.tonima.kairos.ui.view
 
 import android.Manifest
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
-import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.Manifest.permission.READ_CALENDAR
 import android.Manifest.permission.WRITE_CALENDAR
 import android.app.Activity.RESULT_OK
@@ -177,7 +176,7 @@ fun EventScreen(
 
     val locationPermissionsToRequest =
         remember {
-            mutableListOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
+            mutableListOf(ACCESS_COARSE_LOCATION)
         }
     val locationPermissionState = rememberMultiplePermissionsState(permissions = locationPermissionsToRequest)
 
