@@ -34,4 +34,23 @@ class FirebaseAnalyticsImpl
                 }
             }
         }
+
+        override fun logScreenView(
+            screenName: String,
+            screenClass: String?,
+        ) {
+            firebaseAnalytics.logEvent(FirebaseAnalytics.Event.SCREEN_VIEW) {
+                param(FirebaseAnalytics.Param.SCREEN_NAME, screenName)
+                if (!screenClass.isNullOrBlank()) {
+                    param(FirebaseAnalytics.Param.SCREEN_CLASS, screenClass)
+                }
+            }
+        }
+
+        override fun setUserProperty(
+            name: String,
+            value: String?,
+        ) {
+            firebaseAnalytics.setUserProperty(name, value)
+        }
     }

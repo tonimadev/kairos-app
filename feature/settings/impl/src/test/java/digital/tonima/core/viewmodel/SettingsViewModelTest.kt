@@ -2,6 +2,7 @@ package digital.tonima.core.viewmodel
 
 import android.content.Context
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
+import digital.tonima.core.analytics.Analytics
 import digital.tonima.core.data.usecases.AppPreferences
 import digital.tonima.core.data.usecases.CheckPermissionsUseCase
 import digital.tonima.core.data.usecases.ExportBackupUseCase
@@ -61,6 +62,7 @@ class SettingsViewModelTest {
     private val mockExportBackupUseCase: ExportBackupUseCase = mockk(relaxed = true)
     private val mockImportBackupUseCase: ImportBackupUseCase = mockk(relaxed = true)
     private val mockAppNavigator: AppNavigator = mockk(relaxed = true)
+    private val mockAnalytics: Analytics = mockk(relaxed = true)
     private val mockContext: Context = mockk(relaxed = true)
 
     private val appPreferencesFlow = MutableStateFlow(defaultAppPreferences())
@@ -92,9 +94,9 @@ class SettingsViewModelTest {
                 mockCheckPermissionsUseCase,
                 mockObserveRingerModeUseCase,
                 mockHasNotificationListenerAccessUseCase,
-                mockExportBackupUseCase,
-                mockImportBackupUseCase,
+                BackupUseCases(mockExportBackupUseCase, mockImportBackupUseCase),
                 mockAppNavigator,
+                mockAnalytics,
                 mockContext,
             )
     }

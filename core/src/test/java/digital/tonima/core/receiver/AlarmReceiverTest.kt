@@ -336,6 +336,29 @@ class AlarmReceiverTest {
     }
 
     @Test
+    fun `open map logs alarm_stop once and stops service with SOURCE_OPEN_MAP`() {
+        deliver(
+            Intent(AlarmReceiver.ACTION_OPEN_MAP).apply {
+                putExtra(AlarmReceiver.EXTRA_UNIQUE_ID, UNIQUE_ID)
+                putExtra(AlarmReceiver.EXTRA_EVENT_LOCATION, "Av Paulista, 1000")
+            },
+        )
+
+        verify(exactly = 1) {
+            analytics.logEvent(
+                Analytics.EVENT_ALARM_STOP,
+                mapOf(
+                    Analytics.PARAM_SOURCE to Analytics.SOURCE_NOTIFICATION,
+                    Analytics.PARAM_ACTION to "open_map",
+                ),
+            )
+        }
+        val started = nextStartedService()!!
+        assertEquals(AlarmSoundAndVibrateService.ACTION_STOP_ALARM, started.action)
+        assertEquals(Analytics.SOURCE_OPEN_MAP, started.getStringExtra(AlarmSoundAndVibrateService.EXTRA_SOURCE))
+    }
+
+    @Test
     fun `join meeting stops the alarm and opens the meeting`() {
         deliver(
             Intent(AlarmReceiver.ACTION_JOIN_MEETING).apply {

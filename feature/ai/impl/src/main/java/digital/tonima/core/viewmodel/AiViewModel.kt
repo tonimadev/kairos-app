@@ -36,6 +36,7 @@ import digital.tonima.core.ai.usecases.ProcessAiResponseUseCase
 import digital.tonima.core.ai.usecases.SetEventCategoryUseCase
 import digital.tonima.core.ai.usecases.SpeakTextUseCase
 import digital.tonima.core.ai.usecases.UpdateWidgetUseCase
+import digital.tonima.core.analytics.Analytics
 import digital.tonima.core.data.usecases.AddChecklistItemUseCase
 import digital.tonima.core.data.usecases.CreateEventUseCase
 import digital.tonima.core.data.usecases.GetAvailableCalendarsUseCase
@@ -145,6 +146,7 @@ class AiViewModel
         private val setEventCategoryUseCase: SetEventCategoryUseCase,
         private val getEventCategoriesUseCase: GetEventCategoriesUseCase,
         private val appNavigator: AppNavigator,
+        private val analytics: Analytics,
         @ApplicationContext private val appContext: Context,
     ) : ViewModel(), ProUserProvider by proUserProvider {
         private val _uiState = MutableStateFlow(AiUiState())
@@ -263,6 +265,9 @@ class AiViewModel
             attachment: AiAttachment? = null,
         ) {
             if (depth == 0 && askAiJob?.isActive == true) return
+            if (depth == 0 && !question.isNullOrBlank()) {
+                analytics.logEvent(Analytics.EVENT_AI_ASK)
+            }
             askAiJob =
                 viewModelScope.launch {
                     try {
@@ -420,7 +425,10 @@ class AiViewModel
         }
 
         private fun speakAiResponse() {
-            _uiState.value.aiResponse?.let { speak(it) }
+            _uiState.value.aiResponse?.let {
+                analytics.logEvent(Analytics.EVENT_AI_SPEAK)
+                speak(it)
+            }
         }
 
         private fun stopSpeaking() {
@@ -455,7 +463,10 @@ class AiViewModel
                     getEventsForMonthUseCase(now().atDay(1).toEpochDay())
                         .filter { it.localDate() == today }
                 when (val result = generateDailyBriefingUseCase(eventsToday, language)) {
-                    is BriefingResult.Success -> updateWidgetUseCase.updateDailyBriefingWidget()
+                    is BriefingResult.Success -> {
+                        analytics.logEvent(Analytics.EVENT_AI_BRIEFING)
+                        updateWidgetUseCase.updateDailyBriefingWidget()
+                    }
                     is BriefingResult.Cached -> Unit
                     is BriefingResult.Error -> {
                         _uiState.update { it.copy(effect = AIToolError(result.message)) }

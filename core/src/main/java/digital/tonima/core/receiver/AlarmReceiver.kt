@@ -114,11 +114,11 @@ class AlarmReceiver : BroadcastReceiver() {
             Analytics.EVENT_ALARM_STOP,
             mapOf(
                 Analytics.PARAM_SOURCE to Analytics.SOURCE_NOTIFICATION,
-                "action" to "open_map",
+                Analytics.PARAM_ACTION to "open_map",
             ),
         )
 
-        AlarmSoundAndVibrateService.stopAlarm(context, Analytics.SOURCE_NOTIFICATION, uniqueId)
+        AlarmSoundAndVibrateService.stopAlarm(context, Analytics.SOURCE_OPEN_MAP, uniqueId)
 
         try {
             val uri = "google.navigation:q=${Uri.encode(location)}".toUri()

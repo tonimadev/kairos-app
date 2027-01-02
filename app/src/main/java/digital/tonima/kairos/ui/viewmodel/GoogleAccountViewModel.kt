@@ -3,6 +3,7 @@ package digital.tonima.kairos.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import digital.tonima.core.analytics.Analytics
 import digital.tonima.core.data.repository.AndroidGoogleAccount
 import digital.tonima.core.data.repository.GoogleAuthUnauthorizedException
 import digital.tonima.core.data.usecases.CompleteGoogleSignInUseCase
@@ -57,6 +58,7 @@ class GoogleAccountViewModel
         private val completeGoogleSignInUseCase: CompleteGoogleSignInUseCase,
         private val signOutGoogleAccountUseCase: SignOutGoogleAccountUseCase,
         private val getGoogleAccessTokenUseCase: GetGoogleAccessTokenUseCase,
+        private val analytics: Analytics,
     ) : ViewModel() {
         private val isLoading = MutableStateFlow(false)
         private val errorMessage = MutableStateFlow<String?>(null)
@@ -69,6 +71,10 @@ class GoogleAccountViewModel
                 errorMessage,
                 pendingTokenClear,
             ) { account, loading, error, tokenClear ->
+                analytics.setUserProperty(
+                    Analytics.USER_PROP_GOOGLE_CONNECTED,
+                    account.isSignedIn.toString(),
+                )
                 GoogleAccountUiState(
                     account = account,
                     isLoading = loading,
@@ -84,11 +90,13 @@ class GoogleAccountViewModel
         fun handleIntent(intent: GoogleAccountIntent) {
             when (intent) {
                 GoogleAccountIntent.StartSignIn -> {
+                    analytics.logEvent(Analytics.EVENT_GOOGLE_SIGN_IN_STARTED)
                     isLoading.value = true
                     errorMessage.value = null
                 }
 
                 GoogleAccountIntent.CancelSignIn -> {
+                    analytics.logEvent(Analytics.EVENT_GOOGLE_SIGN_IN_CANCELLED)
                     isLoading.value = false
                 }
 
@@ -98,6 +106,7 @@ class GoogleAccountViewModel
                         errorMessage.value = null
                         val result = completeGoogleSignInUseCase(intent.accessToken, intent.expiresInSeconds)
                         result.onSuccess {
+                            analytics.logEvent(Analytics.EVENT_GOOGLE_SIGN_IN_SUCCESS)
                             isLoading.value = false
                         }.onFailure { err ->
                             if (err is GoogleAuthUnauthorizedException && !intent.isRetry) {
@@ -107,6 +116,16 @@ class GoogleAccountViewModel
                                         retrySignIn = true,
                                     )
                             } else {
+                                val errorType =
+                                    if (err is GoogleAuthUnauthorizedException) {
+                                        "unauthorized"
+                                    } else {
+                                        "api_error"
+                                    }
+                                analytics.logEvent(
+                                    Analytics.EVENT_GOOGLE_SIGN_IN_ERROR,
+                                    mapOf(Analytics.PARAM_ERROR_TYPE to errorType),
+                                )
                                 isLoading.value = false
                                 errorMessage.value = err.message
                             }
@@ -115,11 +134,16 @@ class GoogleAccountViewModel
                 }
 
                 is GoogleAccountIntent.ReportError -> {
+                    analytics.logEvent(
+                        Analytics.EVENT_GOOGLE_SIGN_IN_ERROR,
+                        mapOf(Analytics.PARAM_ERROR_TYPE to "client_error"),
+                    )
                     isLoading.value = false
                     errorMessage.value = intent.message
                 }
 
                 GoogleAccountIntent.SignOut -> {
+                    analytics.logEvent(Analytics.EVENT_GOOGLE_SIGN_OUT)
                     viewModelScope.launch {
                         isLoading.value = true
                         val previousToken = getGoogleAccessTokenUseCase()

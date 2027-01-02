@@ -1,5 +1,6 @@
 package digital.tonima.kairos.ui.viewmodel
 
+import digital.tonima.core.analytics.Analytics
 import digital.tonima.core.data.repository.AndroidGoogleAccount
 import digital.tonima.core.data.repository.AndroidGoogleAuthRepository
 import digital.tonima.core.data.repository.GoogleAuthUnauthorizedException
@@ -102,8 +103,28 @@ class GoogleAccountViewModelTest {
                 PendingPlayServicesTokenClear(token = "active-token", retrySignIn = false),
                 latest.pendingTokenClear,
             )
+            assertTrue(fakeAnalytics.events.any { it.first == Analytics.EVENT_GOOGLE_SIGN_OUT })
             job.cancel()
         }
+
+    @Test
+    fun `startSignIn and completeSignIn log analytics funnel and user property`() =
+        runTest(testDispatcher) {
+            val repo = FakeGoogleAuthRepository()
+            val viewModel = createViewModel(repo)
+            val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
+
+            viewModel.handleIntent(GoogleAccountIntent.StartSignIn)
+            viewModel.handleIntent(GoogleAccountIntent.CompleteSignIn("ok-token"))
+            advanceUntilIdle()
+
+            assertTrue(fakeAnalytics.events.any { it.first == Analytics.EVENT_GOOGLE_SIGN_IN_STARTED })
+            assertTrue(fakeAnalytics.events.any { it.first == Analytics.EVENT_GOOGLE_SIGN_IN_SUCCESS })
+            assertEquals("false", fakeAnalytics.userProperties[Analytics.USER_PROP_GOOGLE_CONNECTED])
+            job.cancel()
+        }
+
+    private val fakeAnalytics = FakeAnalytics()
 
     private fun createViewModel(repo: AndroidGoogleAuthRepository): GoogleAccountViewModel =
         GoogleAccountViewModel(
@@ -111,7 +132,27 @@ class GoogleAccountViewModelTest {
             completeGoogleSignInUseCase = CompleteGoogleSignInUseCase(repo),
             signOutGoogleAccountUseCase = SignOutGoogleAccountUseCase(repo),
             getGoogleAccessTokenUseCase = GetGoogleAccessTokenUseCase(repo),
+            analytics = fakeAnalytics,
         )
+
+    private class FakeAnalytics : Analytics {
+        val events = mutableListOf<Pair<String, Map<String, Any?>>>()
+        val userProperties = mutableMapOf<String, String?>()
+
+        override fun logEvent(
+            name: String,
+            params: Map<String, Any?>,
+        ) {
+            events += name to params
+        }
+
+        override fun setUserProperty(
+            name: String,
+            value: String?,
+        ) {
+            userProperties[name] = value
+        }
+    }
 
     private class FakeGoogleAuthRepository(
         private val completeResult: Result<AndroidGoogleAccount> =

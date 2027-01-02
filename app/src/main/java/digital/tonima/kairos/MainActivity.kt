@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import dagger.hilt.android.AndroidEntryPoint
+import digital.tonima.core.analytics.Analytics
 import digital.tonima.core.billing.BillingManager
 import digital.tonima.core.billing.SubscriptionManager
 import digital.tonima.core.inappupdate.InAppUpdateManager
@@ -44,6 +45,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var inAppUpdateManager: InAppUpdateManager
+
+    @Inject
+    lateinit var analytics: Analytics
     private lateinit var inAppUpdateDelegate: InAppUpdateDelegate
 
     private val updateLauncher =
@@ -101,6 +105,13 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(billingManager, subscriptionManager) {
                         launch {
                             billingManager.purchaseErrors.collect {
+                                analytics.logEvent(
+                                    Analytics.EVENT_PURCHASE_FLOW_ERROR,
+                                    mapOf(
+                                        Analytics.PARAM_PLAN_TYPE to "pro",
+                                        Analytics.PARAM_ERROR_TYPE to "store_unavailable",
+                                    ),
+                                )
                                 rememberSnackbarHostState.showSnackbar(
                                     message = getString(CoreR.string.billing_store_unavailable),
                                 )
@@ -108,6 +119,13 @@ class MainActivity : ComponentActivity() {
                         }
                         launch {
                             subscriptionManager.subscriptionErrors.collect {
+                                analytics.logEvent(
+                                    Analytics.EVENT_PURCHASE_FLOW_ERROR,
+                                    mapOf(
+                                        Analytics.PARAM_PLAN_TYPE to "pro_ai",
+                                        Analytics.PARAM_ERROR_TYPE to "store_unavailable",
+                                    ),
+                                )
                                 rememberSnackbarHostState.showSnackbar(
                                     message = getString(CoreR.string.billing_store_unavailable),
                                 )
@@ -117,8 +135,20 @@ class MainActivity : ComponentActivity() {
 
                     EventScreen(
                         snackbarHostState = rememberSnackbarHostState,
-                        onPurchaseRequest = { billingManager.launchPurchaseFlow(this) },
-                        onSubscriptionRequest = { subscriptionManager.launchSubscriptionFlow(this) },
+                        onPurchaseRequest = {
+                            analytics.logEvent(
+                                Analytics.EVENT_PURCHASE_FLOW_STARTED,
+                                mapOf(Analytics.PARAM_PLAN_TYPE to "pro"),
+                            )
+                            billingManager.launchPurchaseFlow(this)
+                        },
+                        onSubscriptionRequest = {
+                            analytics.logEvent(
+                                Analytics.EVENT_PURCHASE_FLOW_STARTED,
+                                mapOf(Analytics.PARAM_PLAN_TYPE to "pro_ai"),
+                            )
+                            subscriptionManager.launchSubscriptionFlow(this)
+                        },
                         windowSizeClass = windowSizeClass,
                         shortcutAction = pendingShortcutAction,
                         onShortcutHandled = { pendingShortcutAction = null },

@@ -42,7 +42,9 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.MultiplePermissionsState
+import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberMultiplePermissionsState
+import digital.tonima.core.analytics.Analytics
 import digital.tonima.core.viewmodel.AiIntent
 import digital.tonima.core.viewmodel.AiIntent.AskAi
 import digital.tonima.core.viewmodel.AiIntent.ClearAiResponse
@@ -332,6 +334,15 @@ fun EventScreen(
 
     val navHostViewModel: AppNavHostViewModel = hiltViewModel()
 
+    TrackScreenAnalytics(
+        navHostViewModel,
+        uiState.selectedBottomTab,
+        settingsUiState,
+        locationPermissionState,
+        isProUser,
+        isAiUser,
+    )
+
     NavDisplay(
         backStack = navHostViewModel.backStack,
         onBack = {
@@ -457,6 +468,79 @@ fun EventScreen(
         )
     }
 }
+
+@OptIn(ExperimentalPermissionsApi::class)
+@Composable
+private fun TrackScreenAnalytics(
+    navHostViewModel: AppNavHostViewModel,
+    selectedBottomTab: Int,
+    settingsUiState: SettingsUiState,
+    locationPermissionState: MultiplePermissionsState,
+    isProUser: Boolean,
+    isAiUser: Boolean,
+) {
+    val analytics = navHostViewModel.analytics
+    val currentDestination = navHostViewModel.backStack.lastOrNull()
+    val permissionStep =
+        resolvePermissionStep(settingsUiState, locationPermissionState)
+    val screenName =
+        permissionStep
+            ?: resolveDestinationScreenName(currentDestination, selectedBottomTab)
+
+    LaunchedEffect(screenName) {
+        analytics.logScreenView(screenName = screenName, screenClass = "MainActivity")
+    }
+    LaunchedEffect(permissionStep) {
+        if (permissionStep != null) {
+            analytics.logEvent(
+                Analytics.EVENT_PERMISSION_PROMPT_SHOWN,
+                mapOf(Analytics.PARAM_PERMISSION_STEP to permissionStep),
+            )
+        }
+    }
+    LaunchedEffect(isProUser, isAiUser) {
+        val tier =
+            when {
+                isAiUser -> "pro_ai"
+                isProUser -> "pro"
+                else -> "free"
+            }
+        analytics.setUserProperty(Analytics.USER_PROP_PLAN_TIER, tier)
+    }
+}
+
+@OptIn(ExperimentalPermissionsApi::class)
+private fun resolvePermissionStep(
+    settingsUiState: SettingsUiState,
+    locationPermissionState: MultiplePermissionsState,
+): String? =
+    when {
+        !settingsUiState.hasCalendarPermission || !settingsUiState.hasPostNotificationsPermission ->
+            "permission_calendar_notifications"
+        settingsUiState.isLocationAlarmEnabled &&
+            locationPermissionState.permissions.none { it.status.isGranted } ->
+            "permission_location"
+        !settingsUiState.hasExactAlarmPermission ->
+            "permission_exact_alarm"
+        !settingsUiState.hasFullScreenIntentPermission ->
+            "permission_full_screen_intent"
+        else -> null
+    }
+
+private fun resolveDestinationScreenName(
+    destination: digital.tonima.kairos.core.navigation.FeatureNavKey?,
+    selectedBottomTab: Int,
+): String =
+    when (destination) {
+        SettingsNavKey.Root -> "settings"
+        AiNavKey.ChatHistory -> "ai_chat_history"
+        is AiNavKey.ChatDetail -> "ai_chat_detail"
+        CalendarNavKey.ImportCalendar -> "import_calendar"
+        CalendarNavKey.ManageCalendars -> "manage_calendars"
+        CalendarNavKey.Main, null ->
+            if (selectedBottomTab == 1) "insights_stats" else "alarms_home"
+        else -> "unknown"
+    }
 
 @Composable
 private fun rememberSettingsActions(

@@ -185,6 +185,7 @@ class AiViewModelTest {
             setEventCategoryUseCase = mockSetEventCategoryUseCase,
             getEventCategoriesUseCase = mockGetEventCategoriesUseCase,
             appNavigator = mockAppNavigator,
+            analytics = mockk(relaxed = true),
             appContext = mockContext,
         )
 

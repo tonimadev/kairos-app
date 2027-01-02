@@ -6,10 +6,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import digital.tonima.core.analytics.Analytics
 import digital.tonima.core.data.usecases.CheckPermissionsUseCase
-import digital.tonima.core.data.usecases.ExportBackupUseCase
 import digital.tonima.core.data.usecases.HasNotificationListenerAccessUseCase
-import digital.tonima.core.data.usecases.ImportBackupUseCase
 import digital.tonima.core.data.usecases.ObserveAppPreferencesUseCase
 import digital.tonima.core.data.usecases.ObserveRingerModeUseCase
 import digital.tonima.core.data.usecases.UpdateAppPreferenceUseCase
@@ -65,9 +64,9 @@ class SettingsViewModel
         private val checkPermissionsUseCase: CheckPermissionsUseCase,
         private val observeRingerModeUseCase: ObserveRingerModeUseCase,
         private val hasNotificationListenerAccessUseCase: HasNotificationListenerAccessUseCase,
-        private val exportBackupUseCase: ExportBackupUseCase,
-        private val importBackupUseCase: ImportBackupUseCase,
+        private val backupUseCases: BackupUseCases,
         private val appNavigator: AppNavigator,
+        private val analytics: Analytics,
         @ApplicationContext private val context: Context,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(SettingsUiState())
@@ -82,6 +81,7 @@ class SettingsViewModel
         }
 
         fun handleIntent(intent: SettingsIntent) {
+            logSettingIntent(intent)
             viewModelScope.launch {
                 when (intent) {
                     is ConsumeEffect -> _uiState.update { it.copy(effect = null) }
@@ -171,7 +171,7 @@ class SettingsViewModel
 
         private suspend fun exportBackup(uriString: String) {
             try {
-                val json = exportBackupUseCase()
+                val json = backupUseCases.exportBackup()
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uriString.toUri())?.bufferedWriter()?.use {
                         it.write(json)
@@ -207,7 +207,7 @@ class SettingsViewModel
                             it.readText()
                         } ?: error("Cannot open input stream")
                     }
-                val result = importBackupUseCase(raw)
+                val result = backupUseCases.importBackup(raw)
                 val msgRes = if (result.isSuccess) R.string.backup_import_success else R.string.backup_import_error
                 _uiState.update {
                     it.copy(effect = SettingsSideEffect.ShowSnackbar(UiText.StringResource(msgRes)))
@@ -226,8 +226,63 @@ class SettingsViewModel
             }
         }
 
+        private fun logSettingIntent(intent: SettingsIntent) {
+            when (intent) {
+                is ToggleGlobalAlarms ->
+                    analytics.logEvent(
+                        Analytics.EVENT_GLOBAL_ALARM_TOGGLE,
+                        mapOf(Analytics.PARAM_ENABLED to intent.enabled),
+                    )
+                is ToggleVibrateOnly ->
+                    analytics.logEvent(
+                        Analytics.EVENT_VIBRATE_TOGGLE,
+                        mapOf(Analytics.PARAM_ENABLED to intent.enabled),
+                    )
+                is ToggleAllDayAlarms ->
+                    analytics.logEvent(
+                        Analytics.EVENT_ALL_DAY_ALARM_TOGGLE,
+                        mapOf(Analytics.PARAM_ENABLED to intent.enabled),
+                    )
+                is ToggleLocationAlarm ->
+                    analytics.logEvent(
+                        Analytics.EVENT_LOCATION_ALARM_TOGGLE,
+                        mapOf(Analytics.PARAM_ENABLED to intent.enabled),
+                    )
+                is UpdateAlarmOffset ->
+                    analytics.logEvent(
+                        Analytics.EVENT_ALARM_OFFSET_CHANGED,
+                        mapOf(Analytics.PARAM_MINUTES to intent.offset.minutes),
+                    )
+                is UpdateSnoozeTime ->
+                    analytics.logEvent(
+                        Analytics.EVENT_SNOOZE_TIME_CHANGED,
+                        mapOf(Analytics.PARAM_MINUTES to intent.minutes),
+                    )
+                is ChangeTransportMode ->
+                    analytics.logEvent(
+                        Analytics.EVENT_TRANSPORT_MODE_CHANGED,
+                        mapOf(Analytics.PARAM_TRANSPORT_MODE to intent.mode),
+                    )
+                SkipExactAlarmPermission ->
+                    analytics.logEvent(
+                        Analytics.EVENT_PERMISSION_SKIPPED,
+                        mapOf(Analytics.PARAM_PERMISSION_STEP to "exact_alarm"),
+                    )
+                SkipFullScreenIntentPermission ->
+                    analytics.logEvent(
+                        Analytics.EVENT_PERMISSION_SKIPPED,
+                        mapOf(Analytics.PARAM_PERMISSION_STEP to "full_screen_intent"),
+                    )
+                else -> Unit
+            }
+        }
+
         private fun observePreferences() {
             observeAppPreferencesUseCase().onEach { appPrefs ->
+                analytics.setUserProperty(
+                    Analytics.USER_PROP_GLOBAL_ALARM_ENABLED,
+                    appPrefs.isGlobalAlarmEnabled.toString(),
+                )
                 val permissions = checkPermissionsUseCase()
                 _uiState.update { state ->
                     state.copy(
